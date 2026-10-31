@@ -1,10 +1,11 @@
-from typing import NamedTuple
+class Graph:
+    def __init__(self, num_vertices: int, edges: list[tuple[int, int, int]], adj: dict[int, list[tuple[int, int]]]):
+        self.num_vertices = num_vertices
+        self.edges = edges
+        self.adj = adj
 
-
-class Graph(NamedTuple):
-    num_vertices: int
-    edges: list[tuple[int, int, int]]
-    adj: dict[int, list[tuple[int, int]]]
+    def __repr__(self) -> str:
+        return f"Graph(vertices={self.num_vertices}, edges={len(self.edges)})"
 
 
 def parse_dimacs_col(filepath: str) -> Graph:
