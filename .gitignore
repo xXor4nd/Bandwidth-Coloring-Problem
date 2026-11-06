@@ -16,4 +16,5 @@ Thumbs.db
 # AI & Agent Workspace
 .gemini/
 .agents/
+.clinerules/
 CONTEXT.md

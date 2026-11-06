@@ -1,13 +1,20 @@
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+ROOT_DIR = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT_DIR))
+
+# Tự động nạp site-packages từ myvenv nếu môi trường chưa kích hoạt
+venv_site = ROOT_DIR / "myvenv" / "Lib" / "site-packages"
+if venv_site.is_dir():
+    sys.path.insert(1, str(venv_site))
 
 import unittest
 
 from src.encodings.hybrid import encode_hybrid
 from src.encodings.order import encode_order
 from src.encodings.pairwise import encode_pairwise
+from src.solvers.ilp_solver import HAS_GUROBI, solve_bcp_ilp
 from src.solvers.sat_solver import (
     solve_bcp_hybrid_sat,
     solve_bcp_order_sat,
@@ -85,6 +92,36 @@ class TestBcpUnit(unittest.TestCase):
 
                 valid, msg = validate_coloring(self.geom20, res.best_solution)
                 self.assertTrue(valid, f"{name} coloring invalid: {msg}")
+
+    def test_toy_graph_ilp(self):
+        if not HAS_GUROBI:
+            self.skipTest("gurobipy chưa được cài đặt trong môi trường này.")
+
+        for model_type in ["ASS-I-B", "POP-I-B"]:
+            with self.subTest(model_type=model_type):
+                try:
+                    res = solve_bcp_ilp(self.toy_graph, model_type=model_type)
+                except NotImplementedError as e:
+                    self.skipTest(f"{model_type} chưa được triển khai: {e}")
+                self.assertTrue(res.is_optimal)
+                self.assertGreaterEqual(res.best_ub, 5)
+                valid, msg = validate_coloring(self.toy_graph, res.best_solution)
+                self.assertTrue(valid, f"{model_type}: {msg}")
+
+    def test_geom20_ilp(self):
+        if not HAS_GUROBI:
+            self.skipTest("gurobipy chưa được cài đặt trong môi trường này.")
+
+        for model_type in ["ASS-I-B", "POP-I-B"]:
+            with self.subTest(model_type=model_type):
+                try:
+                    res = solve_bcp_ilp(self.geom20, model_type=model_type, time_limit_sec=60)
+                except NotImplementedError as e:
+                    self.skipTest(f"{model_type} chưa được triển khai: {e}")
+                self.assertTrue(res.is_optimal, f"{model_type} phải chứng minh tối ưu")
+                self.assertEqual(res.best_ub, 21, f"{model_type} phải tìm ra span tối ưu 21")
+                valid, msg = validate_coloring(self.geom20, res.best_solution)
+                self.assertTrue(valid, f"{model_type} sai nghiệm: {msg}")
 
 
 if __name__ == "__main__":
