@@ -14,9 +14,14 @@ import unittest
 from src.encodings.hybrid import encode_hybrid
 from src.encodings.order import encode_order
 from src.encodings.pairwise import encode_pairwise
+from src.solvers.cplex_cp_solver import HAS_DOCPLEX_CP, solve_bcp_cplex_cp
+from src.solvers.ortools_cpsat_solver import HAS_ORTOOLS_CPSAT, solve_bcp_ortools_cpsat
 from src.solvers.ilp_solver import HAS_GUROBI, solve_bcp_ilp
 from src.solvers.sat_solver import (
     solve_bcp_hybrid_sat,
+    solve_bcp_incremental_hybrid_sat,
+    solve_bcp_incremental_order_sat,
+    solve_bcp_incremental_pairwise_sat,
     solve_bcp_order_sat,
     solve_bcp_pairwise_sat,
 )
@@ -93,6 +98,42 @@ class TestBcpUnit(unittest.TestCase):
                 valid, msg = validate_coloring(self.geom20, res.best_solution)
                 self.assertTrue(valid, f"{name} coloring invalid: {msg}")
 
+    def test_incremental_sat_toy(self):
+        solvers = [
+            ("order_inc_assump", lambda g: solve_bcp_incremental_order_sat(g, use_assumptions=True)),
+            ("order_inc_clause", lambda g: solve_bcp_incremental_order_sat(g, use_assumptions=False)),
+            ("pairwise_inc_assump", lambda g: solve_bcp_incremental_pairwise_sat(g, use_assumptions=True)),
+            ("pairwise_inc_clause", lambda g: solve_bcp_incremental_pairwise_sat(g, use_assumptions=False)),
+            ("hybrid_inc", solve_bcp_incremental_hybrid_sat),
+        ]
+
+        for name, solver_fn in solvers:
+            with self.subTest(solver=name):
+                res = solver_fn(self.toy_graph)
+                self.assertTrue(res.is_optimal)
+                self.assertGreaterEqual(res.best_ub, 5)
+
+                valid, msg = validate_coloring(self.toy_graph, res.best_solution)
+                self.assertTrue(valid, f"{name}: {msg}")
+                self.assertEqual(compute_span(res.best_solution), res.best_ub)
+
+    def test_incremental_sat_geom20(self):
+        solvers = [
+            ("order_inc_assump", lambda g: solve_bcp_incremental_order_sat(g, use_assumptions=True, time_limit_sec=60)),
+            ("order_inc_clause", lambda g: solve_bcp_incremental_order_sat(g, use_assumptions=False, time_limit_sec=60)),
+            ("pairwise_inc", lambda g: solve_bcp_incremental_pairwise_sat(g, time_limit_sec=60)),
+            ("hybrid_inc", lambda g: solve_bcp_incremental_hybrid_sat(g, time_limit_sec=60)),
+        ]
+
+        for name, solver_fn in solvers:
+            with self.subTest(solver=name):
+                res = solver_fn(self.geom20)
+                self.assertTrue(res.is_optimal, f"{name} should prove optimality")
+                self.assertEqual(res.best_ub, 21, f"{name} must find optimal span 21")
+
+                valid, msg = validate_coloring(self.geom20, res.best_solution)
+                self.assertTrue(valid, f"{name} coloring invalid: {msg}")
+
     def test_toy_graph_ilp(self):
         if not HAS_GUROBI:
             self.skipTest("gurobipy chưa được cài đặt trong môi trường này.")
@@ -122,6 +163,36 @@ class TestBcpUnit(unittest.TestCase):
                 self.assertEqual(res.best_ub, 21, f"{model_type} phải tìm ra span tối ưu 21")
                 valid, msg = validate_coloring(self.geom20, res.best_solution)
                 self.assertTrue(valid, f"{model_type} sai nghiệm: {msg}")
+
+    def test_toy_graph_cp(self):
+        cp_solvers = []
+        if HAS_ORTOOLS_CPSAT:
+            cp_solvers.append(("OR-Tools CP-SAT", solve_bcp_ortools_cpsat))
+        if HAS_DOCPLEX_CP:
+            cp_solvers.append(("CPLEX CP", solve_bcp_cplex_cp))
+
+        for name, solver_fn in cp_solvers:
+            with self.subTest(solver=name):
+                res = solver_fn(self.toy_graph)
+                self.assertTrue(res.is_optimal, f"{name} phải chứng minh tối ưu")
+                self.assertGreaterEqual(res.best_ub, 5)
+                valid, msg = validate_coloring(self.toy_graph, res.best_solution)
+                self.assertTrue(valid, f"{name}: {msg}")
+
+    def test_geom20_cp(self):
+        cp_solvers = []
+        if HAS_ORTOOLS_CPSAT:
+            cp_solvers.append(("OR-Tools CP-SAT", solve_bcp_ortools_cpsat))
+        if HAS_DOCPLEX_CP:
+            cp_solvers.append(("CPLEX CP", solve_bcp_cplex_cp))
+
+        for name, solver_fn in cp_solvers:
+            with self.subTest(solver=name):
+                res = solver_fn(self.geom20, time_limit_sec=60)
+                self.assertTrue(res.is_optimal, f"{name} phải chứng minh tối ưu")
+                self.assertEqual(res.best_ub, 21, f"{name} phải tìm ra span tối ưu 21")
+                valid, msg = validate_coloring(self.geom20, res.best_solution)
+                self.assertTrue(valid, f"{name} sai nghiệm: {msg}")
 
 
 if __name__ == "__main__":

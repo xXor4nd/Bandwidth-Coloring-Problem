@@ -44,10 +44,22 @@ def solve_bcp_sat(
     graph: Graph,
     encoding: str = "order",
     solver_name: str = "cadical195",
+    incremental: bool = False,
     initial_ub: int | None = None,
     lb: int | None = None,
     time_limit_sec: float | None = None,
 ) -> SolverResult:
+    if incremental:
+        from src.solvers.incremental_sat_solver import solve_bcp_incremental_sat
+        return solve_bcp_incremental_sat(
+            graph=graph,
+            encoding=encoding,
+            solver_name=solver_name,
+            initial_ub=initial_ub,
+            lb=lb,
+            time_limit_sec=time_limit_sec,
+        )
+
     if encoding not in ENCODINGS:
         raise ValueError(f"Unknown encoding '{encoding}'. Choose from {list(ENCODINGS.keys())}")
 
@@ -125,3 +137,24 @@ def solve_bcp_order_sat(graph: Graph, **kwargs) -> SolverResult:
 
 def solve_bcp_hybrid_sat(graph: Graph, **kwargs) -> SolverResult:
     return solve_bcp_sat(graph, encoding="hybrid", **kwargs)
+
+
+def solve_bcp_incremental_sat(graph: Graph, **kwargs) -> SolverResult:
+    from src.solvers.incremental_sat_solver import solve_bcp_incremental_sat as _solve
+    return _solve(graph, **kwargs)
+
+
+def solve_bcp_incremental_order_sat(graph: Graph, **kwargs) -> SolverResult:
+    from src.solvers.incremental_sat_solver import solve_bcp_incremental_order_sat as _solve
+    return _solve(graph, **kwargs)
+
+
+def solve_bcp_incremental_pairwise_sat(graph: Graph, **kwargs) -> SolverResult:
+    from src.solvers.incremental_sat_solver import solve_bcp_incremental_pairwise_sat as _solve
+    return _solve(graph, **kwargs)
+
+
+def solve_bcp_incremental_hybrid_sat(graph: Graph, **kwargs) -> SolverResult:
+    from src.solvers.incremental_sat_solver import solve_bcp_incremental_hybrid_sat as _solve
+    return _solve(graph, **kwargs)
+
