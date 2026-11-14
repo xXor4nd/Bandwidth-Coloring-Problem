@@ -19,12 +19,17 @@ Mô hình toán học:
          Hằng số biên: L[v, k] = 0 nếu k <= 0, L[v, k] = 1 nếu k >= H.
 """
 
+import gurobipy as gp
+from gurobipy import GRB
+
 from src.utils.graph_parser import Graph
 
 
-def build_pop_i_b_model(graph: Graph, upper_bound: int, lower_bound: int):
+def build_pop_i_b_model(
+    graph: Graph, upper_bound: int, lower_bound: int
+) -> tuple[gp.Model, dict, int]:
     """
-    TODO: khởi tạo biến, hàm mục tiêu và ràng buộc tại đây.
+    Xây dựng mô hình ILP POP-I-B (Partial-Ordering ILP) cho bài toán BCP.
 
     Đầu vào:
       - graph: đối tượng Graph (graph.num_vertices, graph.edges)
@@ -37,5 +42,53 @@ def build_pop_i_b_model(graph: Graph, upper_bound: int, lower_bound: int):
           L: dict ánh xạ (v, i) -> biến nhị phân bậc thang
           q: chỉ số đỉnh giả (thường chọn n + 1)
     """
-    raise NotImplementedError("chưa hoàn thiện code mô hình POP-I-B trong file pop_i_b.py.")
+    model = gp.Model("BCP_POP_I_B")
 
+    n = graph.num_vertices
+    q = n + 1
+    H = upper_bound
+    all_vertices = range(1, q + 1)
+
+    L = {}
+    for v in all_vertices:
+        for i in range(1, H):
+            ub = 0.0 if (v == q and i < lower_bound) else 1.0
+            L[v, i] = model.addVar(vtype=GRB.BINARY, ub=ub, name=f"L_{v}_{i}")
+
+    def get_L(v: int, k: int):
+        if k <= 0:
+            return 0
+        if k >= H:
+            return 1
+        return L[v, k]
+
+    model.setObjective(
+        H - gp.quicksum(L[q, i] for i in range(1, H)),
+        GRB.MINIMIZE,
+    )
+
+    for v in all_vertices:
+        for i in range(1, H - 1):
+            model.addConstr(
+                L[v, i + 1] - L[v, i] >= 0,
+                name=f"mono_{v}_{i}",
+            )
+
+    for v in range(1, n + 1):
+        for i in range(1, H):
+            model.addConstr(
+                L[v, i] - L[q, i] >= 0,
+                name=f"dom_{v}_{i}",
+            )
+
+    for u, v, d in graph.edges:
+        for x, y in ((u, v), (v, u)):
+            for i in range(1, H + 1):
+                model.addConstr(
+                    (get_L(x, i) - get_L(x, i - 1))
+                    + (get_L(y, i + d - 1) - get_L(y, i - d))
+                    <= 1,
+                    name=f"sep_{x}_{y}_{i}",
+                )
+
+    return model, L, q
