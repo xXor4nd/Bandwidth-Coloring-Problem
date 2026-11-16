@@ -1,15 +1,19 @@
 import time
 from pysat.solvers import Solver
 
-from src.encodings.hybrid import decode_hybrid_model, encode_hybrid, var_l as var_l_hybrid
-from src.encodings.order import decode_order_model, encode_order, var_l as var_l_order
-from src.encodings.pairwise import decode_pairwise_model, encode_pairwise, var_id as var_id_pairwise
+from src.encodings.ass_s_b import decode_ass_s_b_model, encode_ass_s_b, var_id as var_id_pairwise
+from src.encodings.pop_s_b import decode_pop_s_b_model, encode_pop_s_b, var_l as var_l_order
+from src.encodings.poph_s_b import decode_poph_s_b_model, encode_poph_s_b, var_l as var_l_hybrid
 from src.solvers.sat_solver import SolverResult
 from src.utils.bounds import compute_lb, compute_simple_ub
 from src.utils.graph_parser import Graph
 from src.utils.validator import compute_span, validate_coloring
 
-SUPPORTED_ENCODINGS = ("order", "pairwise", "hybrid")
+SUPPORTED_ENCODINGS = (
+    "order", "pop_s_b", "pop-s-b",
+    "pairwise", "ass_s_b", "ass-s-b",
+    "hybrid", "poph_s_b", "poph-s-b",
+)
 
 
 def solve_bcp_incremental_sat(
@@ -39,15 +43,16 @@ def solve_bcp_incremental_sat(
     k_init = upper_bound
 
     # 1. Khoi tao CNF tai nguong can tren k_init = H
-    if encoding == "order":
-        cnf = encode_order(graph, k_init)
-        decode_fn = decode_order_model
-    elif encoding == "pairwise":
-        cnf = encode_pairwise(graph, k_init)
-        decode_fn = decode_pairwise_model
-    else:  # hybrid
-        cnf = encode_hybrid(graph, k_init)
-        decode_fn = decode_hybrid_model
+    enc_norm = encoding.lower()
+    if enc_norm in ("order", "pop_s_b", "pop-s-b"):
+        cnf = encode_pop_s_b(graph, k_init)
+        decode_fn = decode_pop_s_b_model
+    elif enc_norm in ("pairwise", "ass_s_b", "ass-s-b"):
+        cnf = encode_ass_s_b(graph, k_init)
+        decode_fn = decode_ass_s_b_model
+    else:  # hybrid / poph_s_b
+        cnf = encode_poph_s_b(graph, k_init)
+        decode_fn = decode_poph_s_b_model
 
     init_vars = cnf.nv
     init_clauses = len(cnf.clauses)
@@ -67,13 +72,13 @@ def solve_bcp_incremental_sat(
             break
 
         # Tao danh sach cac literal de khoa mau > current_k
-        if encoding == "order":
+        if enc_norm in ("order", "pop_s_b", "pop-s-b"):
             # Khoa bien bac thang L_{u, current_k} = True (c(u) <= current_k)
             lits_to_clamp = [var_l_order(u, current_k, k_init) for u in range(1, n + 1)]
-        elif encoding == "hybrid":
+        elif enc_norm in ("hybrid", "poph_s_b", "poph-s-b"):
             # Khoa bien bac thang L_{u, current_k} = True trong mo hinh lai
             lits_to_clamp = [var_l_hybrid(u, current_k, n, k_init) for u in range(1, n + 1)]
-        else:  # pairwise
+        else:  # pairwise / ass_s_b
             # Cam tat ca cac mau j nam trong khoang (current_k, k_init]
             if use_assumptions:
                 lits_to_clamp = [

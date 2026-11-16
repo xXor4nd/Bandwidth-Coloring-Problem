@@ -1,17 +1,39 @@
 import time
 from pysat.solvers import Solver
 
-from src.encodings.hybrid import decode_hybrid_model, encode_hybrid
-from src.encodings.order import decode_order_model, encode_order
-from src.encodings.pairwise import decode_pairwise_model, encode_pairwise
+from src.encodings.ass_s_b import (
+    decode_ass_s_b_model,
+    encode_ass_s_b,
+    encode_ass_s_b_binary,
+    encode_ass_s_b_commander,
+    encode_ass_s_b_product,
+    encode_ass_s_b_seqcounter,
+)
+from src.encodings.pop_s_b import decode_pop_s_b_model, encode_pop_s_b
+from src.encodings.poph_s_b import decode_poph_s_b_model, encode_poph_s_b
 from src.utils.bounds import compute_lb, compute_simple_ub
 from src.utils.graph_parser import Graph
 from src.utils.validator import compute_span, validate_coloring
 
 ENCODINGS = {
-    "pairwise": (encode_pairwise, decode_pairwise_model),
-    "order": (encode_order, decode_order_model),
-    "hybrid": (encode_hybrid, decode_hybrid_model),
+    # Mô hình ASS-S-B (Direct / Assignment)
+    "ass_s_b": (encode_ass_s_b, decode_ass_s_b_model),
+    "ass-s-b": (encode_ass_s_b, decode_ass_s_b_model),
+    "pairwise": (encode_ass_s_b, decode_ass_s_b_model),
+    "direct": (encode_ass_s_b, decode_ass_s_b_model),
+    # Các biến thể AMO của ASS-S-B
+    "binary": (encode_ass_s_b_binary, decode_ass_s_b_model),
+    "seqcounter": (encode_ass_s_b_seqcounter, decode_ass_s_b_model),
+    "product": (encode_ass_s_b_product, decode_ass_s_b_model),
+    "commander": (encode_ass_s_b_commander, decode_ass_s_b_model),
+    # Mô hình POP-S-B (Order)
+    "pop_s_b": (encode_pop_s_b, decode_pop_s_b_model),
+    "pop-s-b": (encode_pop_s_b, decode_pop_s_b_model),
+    "order": (encode_pop_s_b, decode_pop_s_b_model),
+    # Mô hình POPH-S-B (Hybrid)
+    "poph_s_b": (encode_poph_s_b, decode_poph_s_b_model),
+    "poph-s-b": (encode_poph_s_b, decode_poph_s_b_model),
+    "hybrid": (encode_poph_s_b, decode_poph_s_b_model),
 }
 
 
@@ -45,6 +67,7 @@ def solve_bcp_sat(
     encoding: str = "order",
     solver_name: str = "cadical195",
     incremental: bool = False,
+    amo_type: str = "pairwise",
     initial_ub: int | None = None,
     lb: int | None = None,
     time_limit_sec: float | None = None,
@@ -82,7 +105,10 @@ def solve_bcp_sat(
         if time_limit_sec and (time.perf_counter() - start_time) >= time_limit_sec:
             break
 
-        cnf = encode_fn(graph, current_k)
+        if encoding in ("pairwise", "direct", "ass_s_b", "ass-s-b"):
+            cnf = encode_fn(graph, current_k, amo_type=amo_type)
+        else:
+            cnf = encode_fn(graph, current_k)
         if first_step:
             init_vars = cnf.nv
             init_clauses = len(cnf.clauses)
@@ -129,6 +155,22 @@ def solve_bcp_sat(
 
 def solve_bcp_pairwise_sat(graph: Graph, **kwargs) -> SolverResult:
     return solve_bcp_sat(graph, encoding="pairwise", **kwargs)
+
+
+def solve_bcp_binary_sat(graph: Graph, **kwargs) -> SolverResult:
+    return solve_bcp_sat(graph, encoding="binary", **kwargs)
+
+
+def solve_bcp_commander_sat(graph: Graph, **kwargs) -> SolverResult:
+    return solve_bcp_sat(graph, encoding="commander", **kwargs)
+
+
+def solve_bcp_product_sat(graph: Graph, **kwargs) -> SolverResult:
+    return solve_bcp_sat(graph, encoding="product", **kwargs)
+
+
+def solve_bcp_seqcounter_sat(graph: Graph, **kwargs) -> SolverResult:
+    return solve_bcp_sat(graph, encoding="seqcounter", **kwargs)
 
 
 def solve_bcp_order_sat(graph: Graph, **kwargs) -> SolverResult:

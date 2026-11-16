@@ -11,9 +11,9 @@ if venv_site.is_dir():
 
 import unittest
 
-from src.encodings.hybrid import encode_hybrid
-from src.encodings.order import encode_order
-from src.encodings.pairwise import encode_pairwise
+from src.encodings.ass_s_b import encode_ass_s_b, encode_pairwise
+from src.encodings.pop_s_b import encode_order, encode_pop_s_b
+from src.encodings.poph_s_b import encode_hybrid, encode_poph_s_b
 from src.solvers.cplex_cp_solver import HAS_DOCPLEX_CP, solve_bcp_cplex_cp
 from src.solvers.ortools_cpsat_solver import HAS_ORTOOLS_CPSAT, solve_bcp_ortools_cpsat
 from src.solvers.ilp_solver import HAS_GUROBI, solve_bcp_ilp
