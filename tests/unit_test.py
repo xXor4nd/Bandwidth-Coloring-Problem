@@ -16,7 +16,7 @@ from src.encodings.pop_s_b import encode_order, encode_pop_s_b
 from src.encodings.poph_s_b import encode_hybrid, encode_poph_s_b
 from src.solvers.cplex_cp_solver import HAS_DOCPLEX_CP, solve_bcp_cplex_cp
 from src.solvers.cplex_mip_solver import HAS_CPLEX_MIP, solve_bcp_cplex_mip
-from src.solvers.ilp_solver import HAS_GUROBI, solve_bcp_ilp
+from src.solvers.gurobi_mip_solver import HAS_GUROBI, solve_bcp_gurobi_mip, solve_bcp_ilp
 from src.solvers.ortools_cpsat_solver import HAS_ORTOOLS_CPSAT, solve_bcp_ortools_cpsat
 from src.solvers.sat_solver import (
     solve_bcp_hybrid_sat,
@@ -135,35 +135,35 @@ class TestBcpUnit(unittest.TestCase):
                 valid, msg = validate_coloring(self.geom20, res.best_solution)
                 self.assertTrue(valid, f"{name} coloring invalid: {msg}")
 
-    def test_toy_graph_ilp(self):
+    def test_toy_graph_gurobi_mip(self):
         if not HAS_GUROBI:
             self.skipTest("gurobipy chưa được cài đặt trong môi trường này.")
 
         for model_type in ["ASS-I-B", "POP-I-B"]:
             with self.subTest(model_type=model_type):
                 try:
-                    res = solve_bcp_ilp(self.toy_graph, model_type=model_type)
+                    res = solve_bcp_gurobi_mip(self.toy_graph, model_type=model_type)
                 except NotImplementedError as e:
                     self.skipTest(f"{model_type} chưa được triển khai: {e}")
                 self.assertTrue(res.is_optimal)
                 self.assertGreaterEqual(res.best_ub, 5)
                 valid, msg = validate_coloring(self.toy_graph, res.best_solution)
-                self.assertTrue(valid, f"{model_type}: {msg}")
+                self.assertTrue(valid, f"Gurobi {model_type}: {msg}")
 
-    def test_geom20_ilp(self):
+    def test_geom20_gurobi_mip(self):
         if not HAS_GUROBI:
             self.skipTest("gurobipy chưa được cài đặt trong môi trường này.")
 
         for model_type in ["ASS-I-B", "POP-I-B"]:
             with self.subTest(model_type=model_type):
                 try:
-                    res = solve_bcp_ilp(self.geom20, model_type=model_type, time_limit_sec=60)
+                    res = solve_bcp_gurobi_mip(self.geom20, model_type=model_type, time_limit_sec=60)
                 except NotImplementedError as e:
                     self.skipTest(f"{model_type} chưa được triển khai: {e}")
-                self.assertTrue(res.is_optimal, f"{model_type} phải chứng minh tối ưu")
-                self.assertEqual(res.best_ub, 21, f"{model_type} phải tìm ra span tối ưu 21")
+                self.assertTrue(res.is_optimal, f"Gurobi {model_type} phải chứng minh tối ưu")
+                self.assertEqual(res.best_ub, 21, f"Gurobi {model_type} phải tìm ra span tối ưu 21")
                 valid, msg = validate_coloring(self.geom20, res.best_solution)
-                self.assertTrue(valid, f"{model_type} sai nghiệm: {msg}")
+                self.assertTrue(valid, f"Gurobi {model_type} sai nghiệm: {msg}")
 
     def test_toy_graph_cplex_mip(self):
         if not HAS_CPLEX_MIP:

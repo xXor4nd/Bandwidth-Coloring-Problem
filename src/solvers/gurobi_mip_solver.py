@@ -1,3 +1,11 @@
+"""
+BỘ GIẢI QUY HOẠCH TUYẾN TÍNH NGUYÊN (MIP / ILP) BẰNG GUROBI OPTIMIZER (gurobipy)
+
+Hỗ trợ 2 mô hình toán học:
+1. ASS-I-B: Assignment ILP (src/encodings/ass_i_b.py)
+2. POP-I-B: Partial-Ordering ILP (src/encodings/pop_i_b.py)
+"""
+
 import os
 import time
 
@@ -23,7 +31,7 @@ except ImportError:
 from src.encodings.ass_i_b import build_ass_i_b_model
 from src.encodings.pop_i_b import build_pop_i_b_model
 from src.solvers.sat_solver import SolverResult
-from src.utils.bounds import compute_lb, compute_simple_ub
+from src.utils.bounds import compute_lb, compute_simple_ub, compute_ub
 from src.utils.graph_parser import Graph
 from src.utils.validator import compute_span, validate_coloring
 
@@ -46,40 +54,29 @@ def check_gurobi_license() -> tuple[bool, str]:
         return False, f"Lỗi bản quyền Gurobi: {e}"
 
 
-def solve_bcp_ilp(
+def solve_bcp_gurobi_mip(
     graph: Graph,
     model_type: str = "ASS-I-B",
-    backend: str = "gurobi",
     time_limit_sec: float = 60.0,
     upper_bound: int | None = None,
     lower_bound: int | None = None,
     verbose: bool = False,
 ) -> SolverResult:
     """
-    Bộ giải điều phối ILP cho bài toán BCP (hỗ trợ backend Gurobi và CPLEX MIP).
-    Thống nhất cấu hình đơn luồng Threads=1
+    Bộ giải MIP/ILP cho bài toán BCP sử dụng Gurobi Optimizer.
+    Gọi trực tiếp mô hình từ src/encodings/ass_i_b.py hoặc src/encodings/pop_i_b.py.
+    Cấu hình đơn luồng Threads=1 và TimeLimit theo chuẩn CONTEXT.md.
     """
-    if backend.lower() == "cplex":
-        from src.solvers.cplex_mip_solver import solve_bcp_cplex_mip
-        return solve_bcp_cplex_mip(
-            graph=graph,
-            model_type=model_type,
-            time_limit_sec=time_limit_sec,
-            upper_bound=upper_bound,
-            lower_bound=lower_bound,
-            verbose=verbose,
-        )
-
     if not HAS_GUROBI:
         raise RuntimeError("gurobipy chưa được cài đặt hoặc không tìm thấy.")
 
     lb = compute_lb(graph) if lower_bound is None else lower_bound
-    H = compute_simple_ub(graph) if upper_bound is None else upper_bound
+    H = compute_ub(graph) if upper_bound is None else upper_bound
 
     model_key = model_type.upper()
     start_time = time.perf_counter()
 
-    # Ủy quyền xây dựng mô hình cho các file tương ứng của 2 thành viên nhóm
+    # Ủy quyền xây dựng mô hình cho các file tương ứng trong src/encodings/
     if model_key == "ASS-I-B":
         model, var_dict, _ = build_ass_i_b_model(graph, H, lb)
     elif model_key == "POP-I-B":
@@ -125,7 +122,7 @@ def solve_bcp_ilp(
 
         valid, msg = validate_coloring(graph, best_solution)
         if not valid:
-            raise RuntimeError(f"Nghiệm ILP vi phạm ràng buộc: {msg}")
+            raise RuntimeError(f"Gurobi sinh nghiệm vi phạm ràng buộc: {msg}")
 
         best_ub = compute_span(best_solution)
 
@@ -137,3 +134,8 @@ def solve_bcp_ilp(
         num_vars_init=num_vars,
         num_clauses_init=num_constraints,
     )
+
+
+# Alias tương thích ngược
+solve_bcp_ilp = solve_bcp_gurobi_mip
+
