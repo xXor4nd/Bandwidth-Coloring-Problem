@@ -49,16 +49,27 @@ def check_gurobi_license() -> tuple[bool, str]:
 def solve_bcp_ilp(
     graph: Graph,
     model_type: str = "ASS-I-B",
+    backend: str = "gurobi",
     time_limit_sec: float = 60.0,
     upper_bound: int | None = None,
     lower_bound: int | None = None,
     verbose: bool = False,
 ) -> SolverResult:
     """
-    Bộ giải điều phối ILP cho bài toán BCP sử dụng Gurobi.
-    Gọi trực tiếp mô hình từ src/solvers/ass_i_b.py hoặc src/solvers/pop_i_b.py.
-    Thống nhất cấu hình đơn luồng Threads=1 và TimeLimit theo chuẩn CONTEXT.md.
+    Bộ giải điều phối ILP cho bài toán BCP (hỗ trợ backend Gurobi và CPLEX MIP).
+    Thống nhất cấu hình đơn luồng Threads=1
     """
+    if backend.lower() == "cplex":
+        from src.solvers.cplex_mip_solver import solve_bcp_cplex_mip
+        return solve_bcp_cplex_mip(
+            graph=graph,
+            model_type=model_type,
+            time_limit_sec=time_limit_sec,
+            upper_bound=upper_bound,
+            lower_bound=lower_bound,
+            verbose=verbose,
+        )
+
     if not HAS_GUROBI:
         raise RuntimeError("gurobipy chưa được cài đặt hoặc không tìm thấy.")
 

@@ -15,8 +15,9 @@ from src.encodings.ass_s_b import encode_ass_s_b, encode_pairwise
 from src.encodings.pop_s_b import encode_order, encode_pop_s_b
 from src.encodings.poph_s_b import encode_hybrid, encode_poph_s_b
 from src.solvers.cplex_cp_solver import HAS_DOCPLEX_CP, solve_bcp_cplex_cp
-from src.solvers.ortools_cpsat_solver import HAS_ORTOOLS_CPSAT, solve_bcp_ortools_cpsat
+from src.solvers.cplex_mip_solver import HAS_CPLEX_MIP, solve_bcp_cplex_mip
 from src.solvers.ilp_solver import HAS_GUROBI, solve_bcp_ilp
+from src.solvers.ortools_cpsat_solver import HAS_ORTOOLS_CPSAT, solve_bcp_ortools_cpsat
 from src.solvers.sat_solver import (
     solve_bcp_hybrid_sat,
     solve_bcp_incremental_hybrid_sat,
@@ -163,6 +164,30 @@ class TestBcpUnit(unittest.TestCase):
                 self.assertEqual(res.best_ub, 21, f"{model_type} phải tìm ra span tối ưu 21")
                 valid, msg = validate_coloring(self.geom20, res.best_solution)
                 self.assertTrue(valid, f"{model_type} sai nghiệm: {msg}")
+
+    def test_toy_graph_cplex_mip(self):
+        if not HAS_CPLEX_MIP:
+            self.skipTest("docplex.mp chưa được cài đặt trong môi trường này.")
+
+        for model_type in ["ASS-I-B", "POP-I-B"]:
+            with self.subTest(model_type=model_type):
+                res = solve_bcp_cplex_mip(self.toy_graph, model_type=model_type)
+                self.assertTrue(res.is_optimal)
+                self.assertGreaterEqual(res.best_ub, 5)
+                valid, msg = validate_coloring(self.toy_graph, res.best_solution)
+                self.assertTrue(valid, f"CPLEX MIP {model_type}: {msg}")
+
+    def test_geom20_cplex_mip(self):
+        if not HAS_CPLEX_MIP:
+            self.skipTest("docplex.mp chưa được cài đặt trong môi trường này.")
+
+        for model_type in ["ASS-I-B", "POP-I-B"]:
+            with self.subTest(model_type=model_type):
+                res = solve_bcp_cplex_mip(self.geom20, model_type=model_type, time_limit_sec=60)
+                self.assertTrue(res.is_optimal, f"CPLEX MIP {model_type} phải chứng minh tối ưu")
+                self.assertEqual(res.best_ub, 21, f"CPLEX MIP {model_type} phải tìm ra span tối ưu 21")
+                valid, msg = validate_coloring(self.geom20, res.best_solution)
+                self.assertTrue(valid, f"CPLEX MIP {model_type} sai nghiệm: {msg}")
 
     def test_toy_graph_cp(self):
         cp_solvers = []
