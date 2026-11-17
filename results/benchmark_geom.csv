@@ -1,0 +1,5 @@
+timestamp,instance,solver,mode,num_vertices,num_edges,LB,initial_UB,best_ub,is_optimal,is_valid,num_vars,num_clauses_or_constraints,runtime_sec,error_msg
+2026-11-17T20:14:23.513499,GEOM20,POP-S-B,Incremental_Assump,20,20,10,23,21,True,True,440,1340,0.003,
+2026-11-17T20:14:23.535822,GEOM20,CP-SAT,Google_ORTools,20,20,10,23,21,True,True,41,41,0.021,
+2026-11-17T20:14:23.544381,GEOM20a,POP-S-B,Incremental_Assump,20,37,10,27,20,True,True,520,2498,0.005,
+2026-11-17T20:14:23.560920,GEOM20a,CP-SAT,Google_ORTools,20,37,10,27,20,True,True,58,75,0.016,
