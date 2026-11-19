@@ -7,6 +7,7 @@
 
 import argparse
 import csv
+import multiprocessing
 import os
 import re
 import sys
@@ -393,6 +394,76 @@ SUITES = {
 }
 
 
+def _worker_solver(conn, runner_key: str, graph: Graph, ub: int, lb: int, timeout: float):
+    try:
+        _, _, runner_fn = CONFIGS[runner_key]
+        res = runner_fn(graph, ub, lb, timeout)
+        conn.send(("OK", res))
+    except Exception as e:
+        conn.send(("ERR", str(e)))
+    finally:
+        conn.close()
+
+
+def run_solver_safely(runner_key: str, graph: Graph, ub: int, lb: int, timeout: float) -> dict:
+    parent_conn, child_conn = multiprocessing.Pipe(duplex=False)
+    p = multiprocessing.Process(
+        target=_worker_solver,
+        args=(child_conn, runner_key, graph, ub, lb, timeout),
+    )
+    start_t = time.perf_counter()
+    p.start()
+    child_conn.close()
+
+    p.join(timeout=timeout)
+    elapsed = time.perf_counter() - start_t
+
+    if p.is_alive():
+        p.terminate()
+        p.join(timeout=3.0)
+        if p.is_alive():
+            try:
+                p.kill()
+            except Exception:
+                pass
+        return {
+            "best_ub": ub,
+            "is_optimal": False,
+            "is_valid": False,
+            "num_vars": 0,
+            "num_clauses_or_constraints": 0,
+            "runtime_sec": round(timeout, 3),
+            "error_msg": f"Process Timeout (> {timeout}s)",
+        }
+
+    if parent_conn.poll():
+        try:
+            status, res = parent_conn.recv()
+            if status == "OK":
+                return res
+            return {
+                "best_ub": ub,
+                "is_optimal": False,
+                "is_valid": False,
+                "num_vars": 0,
+                "num_clauses_or_constraints": 0,
+                "runtime_sec": round(min(elapsed, timeout), 3),
+                "error_msg": res,
+            }
+        except EOFError:
+            pass
+
+    return {
+        "best_ub": ub,
+        "is_optimal": False,
+        "is_valid": False,
+        "num_vars": 0,
+        "num_clauses_or_constraints": 0,
+        "runtime_sec": round(min(elapsed, timeout), 3),
+        "error_msg": "Process terminated without returning data",
+    }
+
+
 def natural_sort_key(file_path: Path) -> tuple[int, str]:
     """Sắp xếp tự nhiên các file GEOM theo thứ tự kích thước: GEOM20, GEOM20a, ..., GEOM120b."""
     stem = file_path.stem
@@ -451,8 +522,8 @@ def run_benchmark(args):
                 print(f"  {key:<22} -> [SKIPPED ] Đã có trong CSV")
                 continue
 
-            # Thực thi solver
-            res = runner_fn(graph, ub, lb, args.timeout)
+            # Thực thi solver an toàn với hard process timeout
+            res = run_solver_safely(key, graph, ub, lb, args.timeout)
 
             # Đánh giá trạng thái
             if res["is_optimal"]:
