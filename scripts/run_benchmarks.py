@@ -436,9 +436,19 @@ def run_solver_safely(runner_key: str, graph: Graph, ub: int, lb: int, timeout: 
             "error_msg": f"Process Timeout (> {timeout}s)",
         }
 
-    if parent_conn.poll():
+    has_data = False
+    try:
+        has_data = parent_conn.poll()
+    except (BrokenPipeError, EOFError, OSError):
+        has_data = False
+
+    if has_data:
         try:
             status, res = parent_conn.recv()
+            try:
+                parent_conn.close()
+            except Exception:
+                pass
             if status == "OK":
                 return res
             return {
@@ -450,8 +460,13 @@ def run_solver_safely(runner_key: str, graph: Graph, ub: int, lb: int, timeout: 
                 "runtime_sec": round(min(elapsed, timeout), 3),
                 "error_msg": res,
             }
-        except EOFError:
+        except (EOFError, BrokenPipeError, OSError):
             pass
+
+    try:
+        parent_conn.close()
+    except Exception:
+        pass
 
     return {
         "best_ub": ub,
@@ -460,7 +475,7 @@ def run_solver_safely(runner_key: str, graph: Graph, ub: int, lb: int, timeout: 
         "num_vars": 0,
         "num_clauses_or_constraints": 0,
         "runtime_sec": round(min(elapsed, timeout), 3),
-        "error_msg": "Process terminated without returning data",
+        "error_msg": "Process terminated unexpectedly or memory limit exceeded",
     }
 
 
@@ -482,7 +497,10 @@ def run_benchmark(args):
 
     # Tập hợp danh sách file đồ thị
     data_dir = Path(args.data_dir)
-    all_files = sorted(data_dir.glob("*.col"), key=natural_sort_key)
+    pattern = getattr(args, "pattern", "*.col") or "*.col"
+    all_files = sorted(data_dir.glob(pattern), key=natural_sort_key)
+    if args.suite == "ablation-sat" and not args.instances:
+        all_files = [f for f in all_files if f.stem.upper().startswith("GEOM")]
     if args.instances:
         wanted = {inst.removesuffix(".col").lower() for inst in args.instances}
         all_files = [f for f in all_files if f.stem.lower() in wanted]
@@ -587,6 +605,7 @@ if __name__ == "__main__":
     parser.add_argument("--instances", nargs="+", help="Chỉ định danh sách đồ thị cụ thể (vd: GEOM20 GEOM30)")
     parser.add_argument("--timeout", type=float, default=300.0, help="Thời gian giới hạn cho mỗi đồ thị (giây)")
     parser.add_argument("--data-dir", type=str, default="data", help="Thư mục chứa các file .col")
+    parser.add_argument("--pattern", type=str, default="*.col", help="Mẫu tên file (vd: GEOM*.col)")
     parser.add_argument("--output", type=str, default="results/benchmark_geom.csv", help="Đường dẫn file CSV đầu ra")
     parser.add_argument("--resume", action="store_true", help="Bỏ qua các instance đã hoàn thành trong CSV")
 
