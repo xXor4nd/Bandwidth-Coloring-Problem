@@ -111,13 +111,9 @@ def solve_bcp_gurobi_mip(
                         best_solution[v] = i
                         break
         elif model_key == "POP-I-B":
-            # Trích xuất màu từ biến bậc thang L[v, i] (điểm chuyển từ 0 sang 1)
+            # Trích xuất màu từ biến nhị phân G[v, i] (1G: c(v) > i => c(v) = 1 + sum(G[v, i]))
             for v in range(1, graph.num_vertices + 1):
-                color = H
-                for i in range(1, H):
-                    if var_dict[v, i].X > 0.5:
-                        color = i
-                        break
+                color = 1 + sum(1 for i in range(1, H) if var_dict[v, i].X > 0.5)
                 best_solution[v] = color
 
         valid, msg = validate_coloring(graph, best_solution)

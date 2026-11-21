@@ -73,41 +73,41 @@ def solve_bcp_cplex_mip(
 
     elif model_key == "POP-I-B":
         q = n + 1
-        # Biến bậc thang L_{v, i} in {0, 1}
-        L = {}
+        # Biến nhị phân G_{v, i} in {0, 1} (1G: c(v) > i) theo Faber et al. (SAT 2024)
+        G = {}
         for v in range(1, q + 1):
             for i in range(1, H):
-                L[v, i] = mdl.binary_var(name=f"L_{v}_{i}")
+                G[v, i] = mdl.binary_var(name=f"G_{v}_{i}")
                 if v == q and i < lb:
-                    mdl.add_constraint(L[v, i] == 0, ctname=f"lb_q_{i}")
+                    mdl.add_constraint(G[v, i] == 1, ctname=f"lb_q_{i}")
 
-        def get_L(v: int, k: int):
-            if k <= 0:
-                return 0
-            if k >= H:
+        def get_G(v: int, k: int):
+            if k < 1:
                 return 1
-            return L[v, k]
+            if k >= H:
+                return 0
+            return G[v, k]
 
-        # Hàm mục tiêu: min H - sum(L[q, i])
-        mdl.minimize(H - mdl.sum(L[q, i] for i in range(1, H)))
+        # Hàm mục tiêu: min 1 + sum(G[q, i])
+        mdl.minimize(1 + mdl.sum(G[q, i] for i in range(1, H)))
 
-        # Tính đơn điệu
+        # Tính đơn điệu: G[v, i-1] >= G[v, i]
         for v in range(1, q + 1):
-            for i in range(1, H - 1):
-                mdl.add_constraint(L[v, i + 1] - L[v, i] >= 0, ctname=f"mono_{v}_{i}")
+            for i in range(2, H):
+                mdl.add_constraint(G[v, i - 1] - G[v, i] >= 0, ctname=f"mono_{v}_{i}")
 
-        # Đỉnh giả q trội hơn
+        # Đỉnh giả q trội hơn: G[q, i] >= G[v, i]
         for v in range(1, n + 1):
             for i in range(1, H):
-                mdl.add_constraint(L[v, i] - L[q, i] >= 0, ctname=f"dom_{v}_{i}")
+                mdl.add_constraint(G[q, i] - G[v, i] >= 0, ctname=f"dom_{v}_{i}")
 
-        # Phân tách khoảng cách cạnh 4 biến
+        # Phân tách khoảng cách cạnh (Faber et al. Eq. 17)
         for u, v, d in graph.edges:
             for x_node, y_node in ((u, v), (v, u)):
                 for i in range(1, H + 1):
                     mdl.add_constraint(
-                        (get_L(x_node, i) - get_L(x_node, i - 1))
-                        + (get_L(y_node, i + d - 1) - get_L(y_node, i - d))
+                        (get_G(x_node, i - 1) - get_G(x_node, i))
+                        + (get_G(y_node, i - d) - get_G(y_node, i + d - 1))
                         <= 1,
                         ctname=f"sep_{x_node}_{y_node}_{i}",
                     )
@@ -136,11 +136,7 @@ def solve_bcp_cplex_mip(
                         break
         elif model_key == "POP-I-B":
             for u in range(1, n + 1):
-                color = H
-                for i in range(1, H):
-                    if msol.get_value(L[u, i]) > 0.5:
-                        color = i
-                        break
+                color = 1 + sum(1 for i in range(1, H) if msol.get_value(G[u, i]) > 0.5)
                 best_solution[u] = color
 
         valid, msg = validate_coloring(graph, best_solution)
