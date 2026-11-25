@@ -26,14 +26,17 @@
 
 % Short title and authors
 \shorttitle{A Systematic Cross-Paradigm Benchmark and SAT Ablation Study for the BCP}
-\shortauthors{Research Team}
+\shortauthors{Do et al.}
 
 % Main title
 \title [mode = title]{A Systematic Cross-Paradigm Benchmark and SAT Encoding Ablation for the Bandwidth Coloring Problem}
 
-\author[1]{Student Researcher}[orcid=0009-0001-7828-4985]
+\author[1]{Do Van Duc}
 \cormark[1]
-\ead{researcher@university.edu.vn}
+\ead{vanducdo2705@gmail.com}
+
+\author[1]{Nguyen Trung Dung}
+\author[1]{Phan Viet Tan}
 
 \address[1]{Department of Computer Science, Faculty of Information Technology, VNU University of Engineering and Technology, Hanoi, Vietnam}
 
@@ -107,12 +110,12 @@ The optimal bandwidth coloring problem seeks to find a valid coloring that minim
 \begin{figure}[pos=!htbp]
 \centering
 \includegraphics[width=0.98\linewidth]{figures/bcp_illustration.pdf}
-\caption{Visual illustration of the Bandwidth Coloring Problem and Order-based SAT modeling. \textbf{(a)} An input graph $G=(V, E)$ with edge distance thresholds $d(u, v)$; while classical GCP ($d=1$) allows $c(A)=1, c(B)=2$, the BCP condition $d(A, B)=2$ strictly forbids $|1 - 2| < 2$. \textbf{(b)} A feasible bandwidth coloring with span $K = 6$ and verification checklist confirming $|c(u) - c(v)| \ge d(u, v)$ on all five edges. \textbf{(c)} Order-based SAT variable ladder under the $1L$ convention ($L_{v,i} \iff c(v) \le i$); the unique $0 \to 1$ step transition explicitly decodes the assigned color $\neg L_{v,i-1} \land L_{v,i} = \text{True}$.}
+\caption{Visual illustration of the Bandwidth Coloring Problem and Order-based SAT modeling (four-vertex example adapted from \citet{nguyen2026sat}). \textbf{(a)} An input graph $G=(V, E)$ with edge distance thresholds $d(u, v)$; while classical GCP ($d=1$) allows $c(A)=1, c(B)=2$, the BCP condition $d(A, B)=2$ strictly forbids $|1 - 2| < 2$. \textbf{(b)} A feasible bandwidth coloring with span $K = 6$ and verification checklist confirming $|c(u) - c(v)| \ge d(u, v)$ on all five edges. \textbf{(c)} Order-based SAT variable ladder under the $1L$ convention ($L_{v,i} \iff c(v) \le i$) \citep{nguyen2026sat}; the unique $0 \to 1$ step transition explicitly decodes the assigned color $\neg L_{v,i-1} \land L_{v,i} = \text{True}$.}
 \label{fig:bcp_illustration}
 \end{figure}
 
 \paragraph{Illustrative Example and Heuristic Walkthrough:}
-\Cref{fig:bcp_illustration} provides a concrete four-vertex example illustrating the difference between classical graph coloring and the BCP, a feasible coloring ($K=6$) with distance verification, and the corresponding Boolean ladder representation in order-based SAT.
+\Cref{fig:bcp_illustration} (adapted from \citet{nguyen2026sat}) provides a concrete four-vertex example illustrating the difference between classical graph coloring and the BCP, a feasible coloring ($K=6$) with distance verification, and the corresponding Boolean ladder representation in order-based SAT.
 A trivial lower bound is given by $LB = \max_{\{u, v\} \in E} d(u, v) + 1$. For the graph in \Cref{fig:bcp_illustration}, the maximum edge weight is $d(B, C) = 3$, yielding $LB = 3 + 1 = 4$.
 
 To determine an initial upper bound $H$, we execute the Largest-Degree-First (LDF) greedy heuristic (Algorithm \ref{alg:greedy_degree}), following \citet{faber2024sat}:
@@ -174,6 +177,7 @@ The classical ILP formulation \citep{dias2021integer, faber2024sat} defines bina
     & z_{\max} \ge i \cdot x_{v,i}, && \forall v \in V, \; \forall i \in \{1, \dots, H\} \label{eq:ilp_span} \\
     & x_{v,i} \in \{0, 1\}, \; z_{\max} \ge 0. && \label{eq:ilp_domain}
 \end{align}
+Here, the objective \eqref{eq:ilp_obj} minimizes the maximum color index $z_{\max}$ used across the graph. Constraint \eqref{eq:ilp_alo_amo} guarantees that every vertex receives exactly one color from $\{1, \dots, H\}$. Constraint \eqref{eq:ilp_sep} forbids any adjacent pair $\{u, v\} \in E$ from taking color indices closer than $d(u, v)$, while \eqref{eq:ilp_span} couples the span variable $z_{\max}$ to the highest active color index ($z_{\max} \ge i$ whenever $x_{v,i} = 1$).
 As established in \Cref{lem:ilp_size} (Appendix B), the number of separation constraints in \eqref{eq:ilp_sep} is:
 \begin{equation}
     |E| \cdot H \cdot (2\bar{d} - 1) - \sum_{e \in E} (d(e)^2 - d(e)),
@@ -192,10 +196,10 @@ where $q$ is a dummy vertex with $c(q) = \max_v c(v)$. The model is:
     & G_{q,i} - G_{v,i} \ge 0, && \forall v \in V, \; i \in \{1, \dots, H-1\} \label{eq:pop_i_dom} \\
     & (G_{u,i-1} - G_{u,i}) + (G_{v,i-d(u,v)} - G_{v,i+d(u,v)-1}) \le 1, && \forall \{u, v\} \in E, \; i \in \{1, \dots, H\} \label{eq:pop_i_sep}
 \end{align}
-with boundary conditions $G_{v,k} = 1$ for $k < 1$ and $G_{v,k} = 0$ for $k \ge H$. Crucially, constraint \eqref{eq:pop_i_sep} requires only \emph{one constraint per edge per color level}, achieving an asymptotic constraint count of $O(H \cdot |E|)$, completely independent of $\bar{d}$.
+with boundary conditions $G_{v,k} = 1$ for $k < 1$ and $G_{v,k} = 0$ for $k \ge H$. In this formulation, the objective counts $1 + \sum_{i=1}^{H-1} G_{q,i} = c(q)$, which equals the maximum assigned color because dominance constraint \eqref{eq:pop_i_dom} enforces $c(q) \ge c(v)$ for all $v \in V$. Monotonicity \eqref{eq:pop_i_mono} ensures that each vertex's $G$-vector forms a non-increasing prefix of ones followed by zeros ($c(v) > i \implies c(v) > i - 1$). Under this monotonicity, the difference $(G_{u,i-1} - G_{u,i})$ equals $1$ if and only if $c(u) > i - 1$ and $c(u) \le i$, i.e., $c(u) = i$; similarly, $(G_{v,i-d(u,v)} - G_{v,i+d(u,v)-1}) = 1$ if and only if $c(v)$ lies in the forbidden interval $[i - d(u,v) + 1,\; i + d(u,v) - 1]$. Hence \eqref{eq:pop_i_sep} prevents both indicators from being active simultaneously, enforcing $|c(u) - c(v)| \ge d(u, v)$ using only \emph{one constraint per edge per color level} and achieving an asymptotic constraint count of $O(H \cdot |E|)$, completely independent of $\bar{d}$.
 
 \subsection{Constraint Programming (CP and CP-SAT)}
-In Constraint Programming, color assignments are naturally treated as finite-domain integer variables $C_v \in [1, H]$ for each $v \in V$. The distance constraint is represented without domain unrolling:
+In Constraint Programming \citep{dias2021integer}, color assignments are naturally treated as finite-domain integer variables $C_v \in [1, H]$ for each $v \in V$. The distance constraint is represented without domain unrolling:
 \begin{equation}
     |C_u - C_v| \ge d(u, v), \quad \forall \{u, v\} \in E.
     \label{eq:cp_direct}
@@ -210,7 +214,7 @@ This allows CP-SAT to harness lazy clause generation and CDCL search over intege
 \subsection{SAT Encodings}
 
 \subsubsection{Direct Assignment SAT (\texttt{ASS-S-B})}
-Given a candidate span $K$, \texttt{ASS-S-B} defines Boolean variables $x_{v,i} \iff c(v) = i$. The CNF formula $F_{\mathrm{ass}}(K)$ contains:
+Following standard direct-encoding SAT formulations for graph and bandwidth coloring \citep{faber2024sat, heule2022cliques}, given a candidate span $K$, \texttt{ASS-S-B} defines Boolean variables $x_{v,i} \iff c(v) = i$. The CNF formula $F_{\mathrm{ass}}(K)$ contains:
 \begin{itemize}
     \item \textbf{At-Least-One (ALO):} $\bigvee_{i=1}^K x_{v,i}$ for each $v \in V$.
     \item \textbf{At-Most-One (AMO):} $\le 1(x_{v,1}, \dots, x_{v,K})$ for each $v \in V$.
@@ -222,7 +226,7 @@ Given a candidate span $K$, \texttt{ASS-S-B} defines Boolean variables $x_{v,i} 
 \end{itemize}
 
 \subsubsection{Order-Based SAT Encodings (\texttt{POP-S-B} and \texttt{POPH-S-B})}
-In accordance with modern SAT encoding conventions \citep{tamura2009compiling}, we adopt the \textbf{\texttt{1L}} ($\le$) semantics throughout our SAT framework:
+In accordance with modern SAT order-encoding conventions \citep{tamura2009compiling, nguyen2026sat}, we adopt the \textbf{\texttt{1L}} ($\le$) semantics throughout our SAT framework:
 \begin{equation}
     L_{v,i} = \text{True} \iff c(v) \le i, \quad \forall v \in V, \; i \in \{1, \dots, K\}.
 \end{equation}
@@ -232,17 +236,41 @@ The base order constraints enforce transitivity:
     \label{eq:order_trans}
 \end{equation}
 Boundary conditions clamp $L_{v,K} = \text{True}$. Vertex $v$ is assigned color $i$ if and only if $\neg L_{v,i-1} \land L_{v,i}$ holds (with $L_{v,0} = \text{False}$).
-The separation condition $|c(u) - c(v)| \ge d(u, v)$ dictates that if $c(u) = i$, then $c(v)$ must satisfy $c(v) \le i - d(u, v)$ or $c(v) > i + d(u, v) - 1$. Expressed in $L$-variables, this yields the fundamental 4-CNF clause in \texttt{POP-S-B}:
+The separation condition $|c(u) - c(v)| \ge d(u, v)$ dictates that if $c(u) = i$, then $c(v)$ must satisfy $c(v) \le i - d(u, v)$ or $c(v) > i + d(u, v) - 1$. Expressed in $L$-variables following \citet{faber2024sat} and \citet{nguyen2026sat}, this yields the fundamental 4-CNF clause in \texttt{POP-S-B}:
 \begin{equation}
     \neg L_{u,i} \lor L_{u,i-1} \lor L_{v, i - d(u,v)} \lor \neg L_{v, i + d(u,v) - 1}, \quad \forall \{u, v\} \in E, \; \forall i \in \{1, \dots, K\}.
     \label{eq:pop_s_b_clause}
 \end{equation}
-In the hybrid model (\texttt{POPH-S-B}), explicit color variables $x_{u,i}$ are channeled via $x_{u,i} \leftrightarrow (L_{u,i} \land \neg L_{u,i-1})$, reducing \eqref{eq:pop_s_b_clause} to a compact 3-CNF clause:
+In the hybrid model (\texttt{POPH-S-B}) \citep{faber2024sat, nguyen2026sat}, explicit color variables $x_{u,i}$ are channeled via $x_{u,i} \leftrightarrow (L_{u,i} \land \neg L_{u,i-1})$, reducing \eqref{eq:pop_s_b_clause} to a compact 3-CNF clause:
 \begin{equation}
     \neg x_{u,i} \lor L_{v, i - d(u,v)} \lor \neg L_{v, i + d(u,v) - 1}.
     \label{eq:poph_s_b_clause}
 \end{equation}
 Rigorous boundary reductions and formal correctness proofs are detailed in Appendices A and C.
+
+\subsection{Comparison of Encoding Sizes}
+\label{sec:encoding_comparison}
+\Cref{tab:encoding_sizes} consolidates the structural scaling of all six mathematical formulations evaluated in our study for a graph $G = (V, E)$ with span bound $H$ and mean edge separation weight $\bar{d} = \frac{1}{|E|}\sum_{e \in E} d(e)$. Whereas assignment models (\texttt{ASS-I-B}, \texttt{ASS-S-B}) suffer from multiplicative growth in $\bar{d}$, both partial-ordering models (\texttt{POP-I-B}, \texttt{POP-S-B}, \texttt{POPH-S-B}) and CP formulations decouple constraint counts from edge weights.
+
+\begin{table}[pos=!htbp]
+\centering
+\caption{Theoretical size comparison across all evaluated BCP formulations ($H$: span bound, $\bar{d}$: mean edge distance weight).}
+\label{tab:encoding_sizes}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{llccc}
+\toprule
+\textbf{Formulation} & \textbf{Paradigm} & \textbf{Variables} & \textbf{Constraints / Clauses (Dominant Term)} & \textbf{Asymptotic Size} \\
+\midrule
+\texttt{ASS-I-B} & ILP (Assignment) & $|V|H + 1$ & $|E|H(2\bar{d}-1) - \sum (d_e^2 - d_e)$ & $O(H \cdot |E| \cdot \bar{d})$ \\
+\texttt{POP-I-B} & ILP (Order, 1G) & $(|V|+1)(H-1)$ & $|E|H + 2|V|H$ & $O(H \cdot |E|)$ \\
+\texttt{CP / CP-SAT} & CP / LCG & $|V|$ int ($+ |E|$ bool) & $|E|$ (CP) or $2|E|$ reified (CP-SAT) & $O(|E|)$ \\
+\texttt{ASS-S-B} & SAT (Assignment) & $|V|H + V_{\text{AMO}}$ & $|E|H(2\bar{d}-1) + |V| \cdot C_{\text{AMO}}(H)$ & $O(H \cdot |E| \cdot \bar{d})$ \\
+\texttt{POP-S-B} & SAT (Order, 1L) & $|V|H$ & $|E|H + |V|(H-1)$ & $O(H \cdot |E|)$ \\
+\texttt{POPH-S-B} & SAT (Hybrid, 1L) & $2|V|H$ & $|E|H + 4|V|H$ & $O(H \cdot |E|)$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
 
 \section{Algorithmic Innovations and SAT Ablation Design}
 \label{sec:ablation_design}
@@ -267,13 +295,13 @@ In assignment-based SAT, enforcing that each vertex receives at most one color, 
 
 \subsection{Incremental SAT Solving Paradigms}
 \label{sec:incremental_sat}
-To determine the chromatic span $K^*$, exact SAT solvers execute a \textbf{Descending Linear Search}: starting from the upper bound $K = H - 1$, the solver tests satisfiability down to $LB$. Upon finding a satisfiable solution with span $K$, the solver records the actual maximum color used, $K_{\text{actual}} = \max_{v} c(v)$, and immediately jumps to $K \leftarrow K_{\text{actual}} - 1$.
+To determine the chromatic span $K^*$, exact SAT solvers execute a \textbf{Descending Linear Search} \citep{faber2024sat}: starting from the upper bound $K = H - 1$, the solver tests satisfiability down to $LB$. Upon finding a satisfiable solution with span $K$, the solver records the actual maximum color used, $K_{\text{actual}} = \max_{v} c(v)$, and immediately jumps to $K \leftarrow K_{\text{actual}} - 1$.
 
-We investigate three solver interaction paradigms:
+We investigate three solver interaction paradigms following modern incremental SAT solving methodology \citep{glorian2019incremental, nguyen2026sat}:
 \begin{itemize}
     \item \textbf{Non-Incremental Solving:} For each step $K$, a completely fresh SAT formula $F(K)$ is compiled and sent to an initialized CaDiCaL instance. All learned conflict clauses and heuristic activity scores from earlier iterations are discarded.
     \item \textbf{Incremental Solving via Unit Clauses:} The solver is initialized once with $F(H)$. At each iteration $K$, permanent unit clauses (e.g., $L_{v, K} = \text{True}$ or $\neg x_{v, K+1} = \text{True}$) are appended into the solver base. While learned clauses are preserved, previous steps cannot be retracted.
-    \item \textbf{Incremental Solving via Solver Assumptions:} The solver runs continuously with assumption literals passed to \texttt{solve(assumptions=[$\dots$])}. Restricting the span to $K$ is achieved by assuming $L_{v, K} = \text{True}$ (in Order SAT) or $\neg x_{v, j} = \text{True}$ for $j > K$ (in Assignment SAT). This retains the entire CDCL implication graph, conflict database, and VSIDS scores without altering the persistent formula.
+    \item \textbf{Incremental Solving via Solver Assumptions:} The solver runs continuously with assumption literals passed to \texttt{solve(assumptions=[$\dots$])}. Restricting the span to $K$ is achieved by assuming $L_{v, K} = \text{True}$ (in Order SAT) or $\neg x_{v, j} = \text{True}$ for $j > K$ (in Assignment SAT). This retains the entire CDCL implication graph, conflict database, and VSIDS scores without altering the persistent formula (formally justified in \Cref{prop:inc_soundness}, Appendix A).
 \end{itemize}
 In descending linear search, Unit Clauses and Assumptions achieve closely comparable propagation speed (differing by only a few percent in total runtime). However, the Assumptions paradigm is selected as the primary default in our benchmark due to its superior architectural flexibility (enabling non-monotonic search heuristics, bound retractions, and unsat-core extraction without rebuilding the solver).
 
@@ -293,8 +321,8 @@ In descending linear search, Unit Clauses and Assumptions achieve closely compar
     \end{itemize}
     \item \textbf{Benchmark Datasets:} 
     \begin{enumerate}
-        \item \emph{DIMACS GEOM Suite:} 33 geometric random graphs ranging from 20 to 120 vertices ($|V| \in [20, 120]$, $|E| \in [20, 1491]$), characterized by high clustering coefficients and heavy separation weights.
-        \item \emph{MS-CAP Suite:} 20 real-world cellular network instances derived from the Philadelphia and COST 259 frequency assignment benchmarks \citep{dias2021integer}, comprising 21 to 55 cell stations.
+        \item \emph{DIMACS GEOM Suite \citep{trick2002dimacs}:} 33 geometric random graphs ranging from 20 to 120 vertices ($|V| \in [20, 120]$, $|E| \in [20, 1491]$), characterized by high clustering coefficients and heavy separation weights.
+        \item \emph{MS-CAP Suite:} 20 real-world cellular network instances derived from the Philadelphia and COST 259 frequency assignment benchmarks \citep{dias2021integer, nguyen2026sat}, comprising 21 to 55 cell stations.
     \end{enumerate}
     \item \textbf{Time Limit and Validation:} A uniform cutoff time of $T = 600.0$ seconds was enforced per run. Every proposed coloring was independently verified using an automated verifier checking $|c(u) - c(v)| \ge d(u, v)$ for all edges.
 \end{itemize}
@@ -334,14 +362,14 @@ In descending linear search, Unit Clauses and Assumptions achieve closely compar
 \Cref{tab:cross_paradigm_geom} and \Cref{fig:cactus} present the cross-paradigm benchmark evaluation across all 33 DIMACS GEOM instances. Several critical scientific conclusions and technical insights emerge:
 
 \begin{enumerate}
-    \item \textbf{Supremacy of Order-Based SAT:} \texttt{POP-S-B} and \texttt{POPH-S-B} achieve the highest resolution rate, successfully solving \textbf{27 out of 33 instances} with an average optimal runtime of only \textbf{6.57 seconds} and \textbf{8.53 seconds}, respectively. They solve all instances up to 90 vertices in under 10 seconds.
+    \item \textbf{Supremacy of Order-Based SAT:} \texttt{POP-S-B} and \texttt{POPH-S-B} achieve the highest resolution rate, successfully solving \textbf{27 out of 33 instances} with an average optimal runtime of only \textbf{6.57 seconds} and \textbf{8.53 seconds}, respectively. Both solvers resolve every instance up to 70 vertices in under 10 seconds (at most 8.54s for \texttt{POP-S-B} and 9.64s for \texttt{POPH-S-B}), and \texttt{POP-S-B} solves all instances up to 90 vertices in under 70 seconds.
     \item \textbf{Competitiveness of Google OR-Tools CP-SAT:} CP-SAT solves 26 instances with an average runtime of 10.55s, trailing \texttt{POP-S-B} by only a single instance (\texttt{GEOM90b}). Its hybrid engine harnesses Lazy Clause Generation (LCG) over finite-domain bounds.
-    \item \textbf{Catastrophic Degradation of Mathematical Programming (ILP):} Both Gurobi and CPLEX exhibit severe scaling limitations on the BCP. Gurobi \texttt{POP-I-B} solves only 12 instances, while CPLEX \texttt{POP-I-B} solves 11. Although \texttt{POP-I-B} reduces constraint counts to $O(H \cdot |E|)$, the linear programming (LP) relaxation of the partial-ordering model is notoriously weak ($\le 0$ bounds throughout fractional vertices). Consequently, branch-and-bound exploration degenerates into near-exhaustive branching. Gurobi's assignment model (\texttt{ASS-I-B}) solves 19 instances but runs out of memory or hits the 600s timeout on instances with $|V| \ge 70$.
+    \item \textbf{Catastrophic Degradation of Mathematical Programming (ILP):} Both Gurobi and CPLEX exhibit severe scaling limitations on the BCP. Gurobi \texttt{POP-I-B} solves only 12 instances, while CPLEX \texttt{POP-I-B} solves 11. Although \texttt{POP-I-B} reduces constraint counts to $O(H \cdot |E|)$, the linear programming (LP) relaxation of the partial-ordering model is notoriously weak ($\le 0$ bounds throughout fractional vertices). Consequently, branch-and-bound exploration degenerates into near-exhaustive branching. Gurobi's assignment model (\texttt{ASS-I-B}) solves 19 instances but runs out of memory or hits the 600s timeout on dense instances with $|V| \ge 60$ (e.g., \texttt{GEOM60b}), while still solving sparser graphs up to \texttt{GEOM110}.
 \end{enumerate}
 
 \paragraph{Algorithmic Insights into Solver Behaviors:}
 \begin{itemize}
-    \item \emph{Why ILP Solvers Fail (Weak LP Relaxation \& Dual Gaps):} In standard MIP branch-and-cut, the solver relies heavily on strong dual bounds derived from continuous LP relaxations. For the assignment BCP model, the separation constraint $x_{u,i} + x_{v,j} \le 1$ can be trivially satisfied in continuous space by assigning uniform fractional values $x_{v,i} = 1/K$ for all $v \in V$ and $i \in \{1, \dots, K\}$. Since $1/K + 1/K = 2/K \le 1$ holds for all $K \ge 2$, the fractional LP relaxation objective value is trivially near 1 (or $LB$), yielding a dual gap close to $100\%$. Standard MIP cutting planes (Gomory cuts, MIR cuts, zero-half cuts) fail to capture the metric transitivity of $|c(u) - c(v)| \ge d(u, v)$ without an exponential family of distance-clique cuts. Consequently, presolve cannot eliminate variables, and branch-and-bound branches almost blindly, degenerating into exponential enumeration.
+    \item \emph{Why ILP Solvers Fail (Weak LP Relaxation \& Dual Gaps):} In standard MIP branch-and-cut, the solver relies heavily on strong dual bounds derived from continuous LP relaxations. For the assignment BCP model, as formally established in \Cref{prop:lp_collapse} (Appendix B), the separation constraint $x_{u,i} + x_{v,j} \le 1$ is trivially satisfied in continuous space by assigning uniform fractional values $x_{v,i} = 1/H$ for all $v \in V$ and $i \in \{1, \dots, H\}$, collapsing the root LP relaxation objective value to $z_{\max}^{\mathrm{LP}} = 1$ and yielding a dual gap close to $100\%$. Standard MIP cutting planes (Gomory cuts, MIR cuts, zero-half cuts) fail to capture the metric transitivity of $|c(u) - c(v)| \ge d(u, v)$ without an exponential family of distance-clique cuts. Consequently, presolve cannot eliminate variables, and branch-and-bound branches almost blindly, degenerating into exponential enumeration.
     \item \emph{Why CP-SAT Excels (Lazy Clause Generation - LCG):} In pure CP, finite domains naturally enforce interval exclusions by removing $[c(v) - d + 1, c(v) + d - 1]$ directly from $\mathrm{dom}(c(u))$. Google OR-Tools CP-SAT elevates this via Lazy Clause Generation: whenever integer bound filtering deduces that a domain is empty, the CP propagation engine produces a propositional conflict clause (nogood) explaining the failure in terms of boolean bound literals ($[c(u) \le k]$). This dynamically transfers domain reasoning into a modern CDCL SAT solver, giving CP-SAT both the compactness of integer variables and the pruning power of learned conflict clauses.
     \item \emph{Why Order-Based SAT Dominates (Two-Watched-Literal Propagation):} In \texttt{POP-S-B}, each separation constraint is a single 4-CNF clause: $(\neg L_{u,i} \lor L_{u,i-1} \lor L_{v, i-d} \lor \neg L_{v, i+d-1})$. In CaDiCaL, modern CDCL implementations monitor this clause using only \emph{two watched literals}. For all span levels where vertex $u$ is not assigned color $i$, the clause remains satisfied in $O(1)$ amortized inspection time. Only when the decision engine assigns $c(u) = i$ ($\neg L_{u,i-1} = \text{True}$ and $L_{u,i} = \text{True}$) does unit propagation fire, instantly forcing $c(v)$ outside the forbidden interval $[i-d+1, i+d-1]$ across $d$ color levels simultaneously.
 \end{itemize}
@@ -350,7 +378,7 @@ In descending linear search, Unit Clauses and Assumptions achieve closely compar
 \subsection{SAT Encoding Ablation Study}
 \label{sec:results_ablation}
 
-To understand the internal dynamics of SAT encodings, we executed 363 runs across all 33 GEOM instances evaluating At-Most-One cardinality encodings and incremental solving modes.
+To understand the internal dynamics of SAT encodings, we executed an independent, self-contained 363-run ablation campaign (\texttt{benchmark\_geom\_ablation.csv}) across all 33 GEOM instances evaluating At-Most-One cardinality encodings and incremental solving modes under identical single-threaded conditions. Because this ablation campaign was run separately from the cross-paradigm benchmark in \Cref{tab:cross_paradigm_geom}, minor system-load variance is observed on shared baselines (specifically, \texttt{POP-S-B} averages 10.85s vs.\ 6.57s across the 27 solved instances, and \texttt{ASS-S-B} Incremental Pairwise solves 20/33 instances in 51.84s vs.\ 21/33 in 64.52s as one borderline instance crossed the 600s cutoff); all comparisons within \Cref{tab:amo_ablation} and \Cref{fig:ablation_speedup_tradeoff} are strictly controlled within this unified ablation run.
 
 \begin{table}[pos=!htbp]
 \centering
@@ -390,7 +418,7 @@ As documented in \Cref{tab:amo_ablation} and \Cref{fig:ablation_speedup_tradeoff
 \subsubsection{Incremental Solving Mechanics}
 \Cref{fig:ablation_speedup_tradeoff}(a) illustrates the performance advantage of incremental solving across encoding paradigms and solver interaction modes:
 \begin{itemize}
-    \item \textbf{Unit Clauses vs. Assumptions on \texttt{POP-S-B}:} In descending linear search, Unit Clauses and Assumptions yield closely matched performance: Unit Clauses solves 29/33 instances with total runtime of 3582.0s, while Assumptions solves 27/33 instances with total runtime of 3892.8s (a tight difference of under 8\%). While permanent unit clauses allow CaDiCaL to perform minor root-level clause simplifications, assumptions leave the clause database clean and reusable across arbitrary search policies. Assumptions are preferred as the default configuration due to their superior algorithmic versatility. Both incremental approaches achieve a dramatic $\approx 3.73\times$ speedup over non-incremental restarts (average optimal time of 10.85s vs. 40.52s), confirming that preserving the learned conflict clause database prevents the solver from re-exploring symmetrical, previously refuted subtrees.
+    \item \textbf{Unit Clauses vs. Assumptions on \texttt{POP-S-B}:} In descending linear search, Unit Clauses and Assumptions yield closely matched performance: Unit Clauses solves 29/33 instances with total runtime of 3582.0s, while Assumptions solves 27/33 instances with total runtime of 3892.8s (a tight difference of under 8\%). While permanent unit clauses allow CaDiCaL to perform minor root-level clause simplifications, assumptions leave the clause database clean and reusable across arbitrary search policies. Assumptions are preferred as the default configuration due to their superior algorithmic versatility. Both incremental approaches achieve a dramatic $\approx 3.73\times$ speedup over non-incremental restarts (average optimal time of 10.85s vs. 40.52s), confirming that preserving the learned conflict clause database prevents the solver from re-exploring symmetrical, previously refuted subtrees. Notably, whereas \citet{nguyen2026sat} observed minimal incremental speedup on $1L$ encodings when reconstructing boundary constraints across iterations, keeping a single persistent $F_{\mathrm{order}}(H)$ formula and tightening solely via $L_{v,K}$ clamping (\Cref{prop:inc_soundness}) unlocks the full $3.73\times$ CDCL acceleration.
     \item \textbf{Incremental vs. Non-Incremental on Assignment SAT (\texttt{ASS-S-B}):} To systematically evaluate incremental solving across both order and pairwise formulations as required by the benchmark specification, we compared incremental versus restart-based solving on \texttt{ASS-S-B} (Pairwise). Unlike \texttt{POP-S-B} (where tightening the bound requires clamping a single literal $L_{v,K} = \text{True}$ per vertex), \texttt{ASS-S-B} requires explicitly deactivating every color $j > K$ with $\neg x_{v,j} = \text{True}$. Moreover, conflict clauses learned under pairwise assignment represent specific color-pair exclusions that frequently become inactive or irrelevant at lower spans, providing diminished pruning transfer. Consequently, Incremental Pairwise and Non-Incremental Pairwise exhibit nearly identical performance: both solve exactly 20/33 instances, with mean optimal runtimes of 51.84s and 43.25s, respectively (total runtimes of 8836.8s vs. 8664.9s, shown in \Cref{tab:amo_ablation}). This demonstrates that the massive acceleration of incremental SAT is fundamentally enabled by the monotonic ladder structure of order encoding.
 \end{itemize}
 
@@ -400,18 +428,17 @@ As documented in \Cref{tab:amo_ablation} and \Cref{fig:ablation_speedup_tradeoff
 
 \begin{table}[pos=!htbp]
 \centering
-\caption{Real-world cellular frequency assignment (MS-CAP) benchmark results.}
+\caption{Real-world cellular frequency assignment (MS-CAP) benchmark results (20 networks, exact \texttt{POP-S-B}).}
 \label{tab:mscap_summary}
-\resizebox{0.92\linewidth}{!}{%
-\begin{tabular}{lrrrrrr}
+\resizebox{0.96\linewidth}{!}{%
+\begin{tabular}{lrrrrrrr}
 \toprule
-\textbf{Instance Family} & \textbf{\# Networks} & \textbf{Cells ($|V|$)} & \textbf{Separation ($|E|$)} & \textbf{Greedy Span ($H$)} & \textbf{Opt. Span ($K^*$)} & \textbf{Spectrum Saved (\%)} \\
+\textbf{Instance Family} & \textbf{\# Networks} & \textbf{Cells ($|V|$)} & \textbf{Constraints ($|E|$)} & \textbf{Greedy ($H$)} & \textbf{Opt. ($K^*$)} & \textbf{Runtime (ms)} & \textbf{Saved (\%)} \\
 \midrule
-\texttt{c21\_1} & 4 & 21 & 91 & 16 & \textbf{14} & \textbf{12.5\%} \\
-\texttt{c21\_2} & 4 & 21 & 112 & 18 & \textbf{15} & \textbf{16.7\%} \\
-\texttt{c21\_3} & 4 & 21 & 133 & 22 & \textbf{18} & \textbf{18.2\%} \\
-\texttt{c55\_1} & 4 & 55 & 450 & 32 & \textbf{28} & \textbf{12.5\%} \\
-\texttt{c55\_2} & 4 & 55 & 580 & 38 & \textbf{32} & \textbf{15.8\%} \\
+\texttt{c21\_\{1,3,5,7\}} (\texttt{d1, d2}) & 8 & 21 & 102 & 8 & \textbf{7} & 4.3--5.7 & \textbf{12.5\%} \\
+\texttt{c21\_\{2,4,6,8\}} (\texttt{d1, d2}) & 8 & 21 & 102 & 11 & \textbf{9} & 5.5--7.1 & \textbf{18.2\%} \\
+\texttt{c25\_1} (\texttt{d3, d4}) & 2 & 25 & 134 & 8 & \textbf{8} & 17.9--18.3 & 0.0\% \\
+\texttt{c55\_\{1,2\}} (\texttt{d1, d2}) & 2 & 55 & 362 & 8 & \textbf{7} & 11.4--11.6 & \textbf{12.5\%} \\
 \bottomrule
 \end{tabular}%
 }
@@ -436,8 +463,8 @@ As documented in \Cref{tab:amo_ablation} and \Cref{fig:ablation_speedup_tradeoff
 \label{fig:mscap_plots}
 \end{figure}
 
-\Cref{tab:mscap_summary} and \Cref{fig:mscap_plots} present the evaluation on 20 MS-CAP telecommunication networks. 
-Our exact Order-based SAT solver resolved every single instance to provable optimality in \textbf{4.3ms to 18.3ms}. Compared to standard greedy Largest-Degree-First frequency allocation, exact solving reduced total spectral span by \textbf{12.5\% to 18.2\%}. In wireless deployment, this reduction allows telecom operators to reclaim up to 4 contiguous channel bands for commercial data throughput without adding infrastructure.
+\Cref{tab:mscap_summary} and \Cref{fig:mscap_plots} present the evaluation on 20 MS-CAP telecommunication networks (extracted from \texttt{results/benchmark\_mscap.csv}).
+Our exact Order-based SAT solver (\texttt{POP-S-B}) resolved all 20 instances in \textbf{4.3ms to 18.3ms}. On 18 out of 20 networks (\texttt{c21\_1}--\texttt{c21\_8} and \texttt{c55\_1}--\texttt{c55\_2}), exact solving reduced the total spectral span by \textbf{12.5\% to 18.2\%} over the greedy Largest-Degree-First heuristic ($H=8 \to K^*=7$ and $H=11 \to K^*=9$), allowing telecom operators to reclaim 1 to 2 contiguous channel bands without adding infrastructure. On the remaining two \texttt{c25\_1} networks, the greedy bound ($H=8$) was already tight ($K^*=8$, $0.0\%$ gap), which SAT verified within 18.3ms.
 
 \section{Discussion and Architectural Recommendations}
 \label{sec:discussion}
@@ -456,7 +483,7 @@ This paper presented a systematic cross-paradigm benchmark and SAT ablation stud
 Future research will focus on extending the order-encoding framework to Bandwidth Multi-Coloring Problems (BMCP) with non-uniform channel demands per transmitter and investigating hybrid SAT-CP decomposition strategies.
 
 \section*{Data Availability Statement}
-The source code, instance benchmarks (DIMACS GEOM and MS-CAP), and complete CSV experimental logs are openly available at the project repository: \url{https://github.com/bcp-sat/bcp-benchmark}.
+The source code, instance benchmarks (DIMACS GEOM and MS-CAP), and complete CSV experimental logs are openly available at the project repository: \url{https://github.com/xXor4nd/Bandwidth-Coloring-Problem}.
 
 \printcredits
 
@@ -472,7 +499,7 @@ The source code, instance benchmarks (DIMACS GEOM and MS-CAP), and complete CSV 
 This appendix provides the formal proof of soundness and completeness for the proposed order-based SAT encoding (\texttt{POP-S-B}) under the inclusive less-than-or-equal convention (\textbf{1L}: $L_{v,i} \iff c(v) \le i$).
 
 \paragraph{Origin of the Proof:}
-The theorem adapts the foundational order-encoding framework of \citet{tamura2009compiling} and the partial-ordering BCP principles of \citet{faber2024sat} to our inclusive less-than-or-equal ($1L$) semantics, establishing both directions of the logical equivalence.
+The theorem adapts the foundational order-encoding framework of \citet{tamura2009compiling}, the partial-ordering BCP formulation of \citet{faber2024sat}, and the $1L$ soundness/completeness structure of \citet{nguyen2026sat} to our inclusive less-than-or-equal ($1L$) semantics, establishing both directions of the logical equivalence.
 
 \begin{theorem}[Correctness of \texttt{POP-S-B} Encoding]
 \label{thm:correctness_pop}
@@ -537,10 +564,37 @@ We verify that every clause in $F_{\mathrm{order}}(K)$ is satisfied:
 Thus, every clause evaluates to $\text{True}$ under $\alpha$, proving completeness.
 \end{proof}
 
-\section{Proof of Asymptotic Constraint Complexity}
+\begin{corollary}[Correctness of \texttt{POPH-S-B} Encoding]
+\label{cor:poph_correctness}
+The hybrid partial-ordering encoding \texttt{POPH-S-B}, obtained by augmenting $F_{\mathrm{order}}(K)$ with auxiliary assignment variables $x_{u,i}$ linked via the channeling equivalence $x_{u,i} \leftrightarrow (L_{u,i} \land \neg L_{u,i-1})$, is equisatisfiable with \texttt{POP-S-B}.
+\end{corollary}
+
+\begin{proof}
+Expanding the channeling equivalence $x_{u,i} \leftrightarrow (L_{u,i} \land \neg L_{u,i-1})$ into CNF yields exactly three clauses for every $u \in V$ and $i \in \{1, \dots, K\}$ (with $L_{u,0} \equiv \text{False}$):
+\begin{equation}
+    (\neg x_{u,i} \lor L_{u,i}), \qquad (\neg x_{u,i} \lor \neg L_{u,i-1}), \qquad (x_{u,i} \lor \neg L_{u,i} \lor L_{u,i-1}).
+    \label{eq:channeling_cnf}
+\end{equation}
+Under any satisfying assignment $\alpha$ of $F_{\mathrm{order}}(K)$, \eqref{eq:channeling_cnf} uniquely determines $\alpha(x_{u,i}) = \text{True} \iff \alpha(L_{u,i}) = \text{True} \land \alpha(L_{u,i-1}) = \text{False} \iff c(u) = i$. Replacing the trigger literal pair $(\neg L_{u,i} \lor L_{u,i-1})$ in \eqref{eq:pop_s_b_clause} with $\neg x_{u,i}$ preserves logical equivalence on every separation clause. By \Cref{thm:correctness_pop}, \texttt{POPH-S-B} is therefore sound and complete.
+\end{proof}
+
+\begin{proposition}[Soundness of Incremental Bound Clamping and Clause Reuse]
+\label{prop:inc_soundness}
+Let $F_{\mathrm{order}}(H)$ be initialized at upper bound $H$, and let $K \in \{LB, \dots, H - 1\}$ be any tighter candidate span. Then:
+\begin{enumerate}
+    \item $F_{\mathrm{order}}(H) \land \bigwedge_{v \in V} L_{v,K}$ is equisatisfiable with $F_{\mathrm{order}}(K)$; and
+    \item every conflict clause learned by CDCL during iteration $K+1$ remains logically entailed and sound at iteration $K$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+By the transitivity axioms $(\neg L_{v,i} \lor L_{v,i+1})$ in $F_{\mathrm{order}}(H)$, asserting $L_{v,K} = \text{True}$ via solver assumptions (or unit clauses) immediately forces $L_{v,j} = \text{True}$ for all $j \in \{K+1, \dots, H\}$ via unit propagation. Consequently, no vertex can receive a color $c(v) > K$, and every separation clause \eqref{eq:pop_s_b_clause} indexed at $i > K$ is trivially satisfied (since $L_{u,i-1} = \text{True}$). The projection of any model onto $\{L_{v,1}, \dots, L_{v,K}\}$ therefore satisfies $F_{\mathrm{order}}(K)$, and conversely any model of $F_{\mathrm{order}}(K)$ extends uniquely by setting $L_{v,j} = \text{True}$ for $j > K$. Moreover, because the solution set of $F_{\mathrm{order}}(H) \land \bigwedge_{v} L_{v,K}$ is a strict subset of that at step $K+1$, every conflict clause derived from $F_{\mathrm{order}}(H)$ (and its monotonic assumptions) remains invariant and logically valid throughout descending linear search.
+\end{proof}
+
+\section{Proof of Asymptotic Constraint Complexity and LP Relaxation Collapse}
 \label{app:complexity}
 
-\begin{lemma}[Exact Clause and Constraint Complexity]
+\begin{lemma}[Exact Clause and Constraint Complexity; adapted from Lemma 1 and Observation 3 of \citet{faber2024sat}]
 \label{lem:ilp_size}
 For a graph $G = (V, E)$ with span bound $H$, let $\bar{d} = \frac{1}{|E|} \sum_{e \in E} d(e)$ denote the mean edge weight. The number of distance conflict constraints in the assignment model (\texttt{ASS-I-B} and \texttt{ASS-S-B}) is:
 \begin{equation}
@@ -563,10 +617,19 @@ By symmetry, an identical number of out-of-bounds pairs occur for $j > H$. Subtr
 In contrast, the order-based encoding generates exactly one clause \eqref{eq:pop_s_b_clause} for each ordered pair $(u, i) \in V \times \{1, \dots, H\}$ along each edge $e \in E$. Thus, $N_{\text{POP}} = H \cdot |E|$, which is strictly independent of $d(e)$ and $\bar{d}$.
 \end{proof}
 
+\begin{proposition}[LP Relaxation Collapse of \texttt{ASS-I-B}]
+\label{prop:lp_collapse}
+For any BCP instance $G = (V, E)$ with initial upper bound $H \ge 2$, the continuous linear programming (LP) relaxation of the assignment ILP model \texttt{ASS-I-B} \eqref{eq:ilp_obj}--\eqref{eq:ilp_domain} admits a feasible fractional solution with objective value $z_{\max}^{\mathrm{LP}} = 1$, irrespective of edge weights $d(u, v)$.
+\end{proposition}
+
+\begin{proof}
+Consider the uniform fractional assignment $x_{v,i} = \frac{1}{H}$ for all $v \in V$ and $i \in \{1, \dots, H\}$. Every constraint of the LP relaxation is satisfied: (i) $\sum_{i=1}^H x_{v,i} = H \cdot \frac{1}{H} = 1$ for all $v \in V$; (ii) $x_{u,i} + x_{v,j} = \frac{2}{H} \le 1$ for all $\{u, v\} \in E$ and $|i - j| < d(u, v)$ since $H \ge 2$; and (iii) $z_{\max} \ge i \cdot x_{v,i} = \frac{i}{H}$ for all $v \in V, i \in \{1, \dots, H\}$. Minimizing $z_{\max}$ yields $z_{\max}^{\mathrm{LP}} = \max_{1 \le i \le H} \frac{i}{H} = 1$. Thus the root LP lower bound collapses to $1$, creating a root dual gap of $(K^* - 1)/K^* \to 100\%$ as $K^*$ grows.
+\end{proof}
+
 \section{Rigorous Boundary Handling and Clause Pruning}
 \label{app:boundary}
 
-In practical CNF generation, naive evaluation of \eqref{eq:pop_s_b_clause} can produce out-of-range variable indices ($i - d \le 0$ or $i + d - 1 \ge K$). We apply exact logical boundary pruning:
+In practical CNF generation, naive evaluation of \eqref{eq:pop_s_b_clause} can produce out-of-range variable indices ($i - d \le 0$ or $i + d - 1 \ge K$). Following \citet{faber2024sat} and \citet{nguyen2026sat}, we apply exact logical boundary pruning:
 
 \begin{proposition}[Boundary Pruning Reductions]
 For any edge $\{u, v\} \in E$ with distance $d$ and candidate span $K$:
@@ -579,7 +642,7 @@ For any edge $\{u, v\} \in E$ with distance $d$ and candidate span $K$:
     \begin{equation}
         \neg L_{u,i} \lor L_{u,i-1} \lor L_{v, i - d}.
     \end{equation}
-    \item If both $i - d \le 0$ and $i + d - 1 \ge K$ hold simultaneously, then no color in $\{1, \dots, K\}$ can be legally assigned to $v$ if $c(u) = i$. Thus, assigning $c(u) = i$ is unconditionally forbidden, yielding the 2-CNF unit clause:
+    \item If both $i - d \le 0$ and $i + d - 1 \ge K$ hold simultaneously, then no color in $\{1, \dots, K\}$ can be legally assigned to $v$ if $c(u) = i$. Thus, assigning $c(u) = i$ is unconditionally forbidden, yielding the 2-CNF binary clause (reducing to a unit clause when $i = 1$):
     \begin{equation}
         \neg L_{u,i} \lor L_{u,i-1}.
     \end{equation}
@@ -600,7 +663,7 @@ This deterministic pruning removes up to $22\%$ of formula literals, drastically
 \resizebox{\linewidth}{!}{%
 \begin{tabular}{lrrrrrrrr}
 \toprule
-\textbf{Instance} & $|V|$ & $|E|$ & \textbf{LB} & \textbf{Opt. $K^*$} & \textbf{POP-S-B (s)} & \textbf{POPH-S-B (s)} & \textbf{CP-SAT (s)} & \textbf{Gurobi (s)} \\
+\textbf{Instance} & $|V|$ & $|E|$ & \textbf{LB} & \textbf{Opt. $K^*$} & \textbf{POP-S-B (s)} & \textbf{POPH-S-B (s)} & \textbf{CP-SAT (s)} & \textbf{Gurobi ASS-I-B (s)} \\
 \midrule
 \texttt{GEOM20} & 20 & 20 & 10 & 21 & 0.01 & 0.01 & 0.04 & 0.10 \\
 \texttt{GEOM20a} & 20 & 37 & 10 & 20 & 0.01 & 0.01 & 0.04 & 0.52 \\

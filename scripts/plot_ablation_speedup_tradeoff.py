@@ -60,10 +60,18 @@ bars2 = ax2_twin.barh(y_pos + height/2, opt_runtimes, height=height, color='#e67
 ax2_twin.set_xlabel('Mean Opt. Runtime (seconds)', fontweight='bold', color='#b95e04')
 ax2_twin.set_xlim(0, 65)
 
-# Legends combined - loc='upper right' as requested by user to avoid overlapping Commander bar
+# Legends combined - place cleanly below x-axis so it never overlaps any bar or label
 lines1, labels1 = ax2.get_legend_handles_labels()
 lines2, labels2 = ax2_twin.get_legend_handles_labels()
-ax2.legend(lines1 + lines2, labels1 + labels2, loc='upper right', frameon=True, fontsize=8.5)
+ax2_twin.legend(
+    lines1 + lines2,
+    labels1 + labels2,
+    loc='upper center',
+    bbox_to_anchor=(0.5, -0.22),
+    ncol=2,
+    frameon=True,
+    fontsize=8.5,
+)
 ax2.set_title('(b) AMO Structural Reduction vs. Solving Speed', fontweight='bold', pad=22)
 
 plt.tight_layout()
@@ -73,4 +81,4 @@ plt.savefig(out_dir / 'ablation_speedup_and_tradeoff.pdf', bbox_inches='tight')
 plt.savefig(out_dir / 'ablation_speedup_and_tradeoff.png', bbox_inches='tight', dpi=300)
 plt.close(fig)
 
-print('Successfully generated ablation_speedup_and_tradeoff.pdf with loc=upper right!')
+print('Successfully generated ablation_speedup_and_tradeoff.pdf with clean non-overlapping legend!')

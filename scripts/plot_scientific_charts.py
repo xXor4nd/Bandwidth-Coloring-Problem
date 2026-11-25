@@ -102,62 +102,80 @@ def load_and_preprocess_data(csv_path: str) -> pd.DataFrame:
 
 def plot_cactus(df: pd.DataFrame, output_dir: Path, timeout: float = 600.0):
     """
-    Tái hiện Biểu đồ Cactus (Figure 2 trong bài báo Faber et al.):
+    Tái hiện Biểu đồ Cactus (Figure 2 trong bài báo Faber et al.) trên 33 bộ DIMACS GEOM:
     Trục X: Runtime (s) theo thang log.
-    Trục Y: Số lượng bài toán tích lũy giải được tối ưu (# Solved Instances).
+    Trục Y: Số lượng bài toán tích lũy giải được tối ưu (# Solved Instances / 33).
     """
     cns.setup_matplotlib()
-    fig, ax = plt.subplots(figsize=(7, 4.5), dpi=300)
+    fig, ax = plt.subplots(figsize=(7.5, 4.6), dpi=300)
 
-    # Lấy danh sách solver có trong dữ liệu
-    available_solvers = df["solver"].unique()
+    # Chỉ lọc 33 đồ thị DIMACS GEOM để đồng bộ với Table 1
+    geom_df = df[df["instance"].astype(str).str.startswith("GEOM")].copy()
+    if geom_df.empty:
+        geom_df = df.copy()
 
-    for solver_name in available_solvers:
-        style = SOLVER_STYLES.get(solver_name, {
-            "label": solver_name,
-            "color": None,
-            "marker": "x",
-            "linestyle": "-",
-            "linewidth": 1.5,
-        })
+    # Phân tách rõ từng cặp (solver, mode) để không gộp Gurobi POP-I-B và CPLEX POP-I-B
+    solver_mode_configs = [
+        ("POP-S-B", "Incremental_Assump", "POP-S-B (Order SAT)", "#1f77b4", "o", "-", 2.3),
+        ("POPH-S-B", "Incremental", "POPH-S-B (Hybrid SAT)", "#9467bd", "s", "--", 2.0),
+        ("CP-SAT", "Google_ORTools", "OR-Tools CP-SAT", "#2ca02c", "P", "-", 2.2),
+        ("CP-Model", "CPLEX_CP", "IBM CPLEX CP", "#e377c2", "p", "-.", 1.8),
+        ("ASS-S-B", "Incremental_Pairwise", "ASS-S-B (Direct SAT)", "#d62728", "^", "--", 1.8),
+        ("ASS-I-B", "Gurobi_MIP", "Gurobi ASS-I-B (ILP)", "#8c564b", "v", ":", 1.8),
+        ("POP-I-B", "Gurobi_MIP", "Gurobi POP-I-B (ILP)", "#ff7f0e", "D", "-.", 1.8),
+        ("POP-I-B", "CPLEX_MIP", "CPLEX POP-I-B (ILP)", "#17becf", "X", ":", 1.8),
+    ]
 
-        sub = df[(df["solver"] == solver_name) & (df["is_optimal"] == True)]
-        runtimes = sorted(sub["runtime_sec"].tolist())
+    for solver_name, mode_name, label, color, marker, linestyle, lw in solver_mode_configs:
+        sub = geom_df[
+            (geom_df["solver"] == solver_name)
+            & (geom_df["mode"] == mode_name)
+            & (geom_df["is_optimal"] == True)
+        ]
+        runtimes = sorted(sub["runtime_sec"].dropna().tolist())
 
         if not runtimes:
             continue
 
-        # Thêm điểm bắt đầu (0 instance tại runtime nhỏ nhất hoặc 0.001)
         x_vals = [max(1e-3, r) for r in runtimes]
         y_vals = list(range(1, len(runtimes) + 1))
+        # Kéo dài đường ngang đến timeout để thể hiện plateau rõ ràng
+        if x_vals[-1] < timeout:
+            x_vals.append(timeout)
+            y_vals.append(y_vals[-1])
 
-        # Vẽ đường bậc thang tích lũy (Cactus step plot)
         ax.step(
             x_vals,
             y_vals,
             where="post",
-            label=style["label"],
-            color=style["color"],
-            linestyle=style["linestyle"],
-            linewidth=style["linewidth"],
-            marker=style["marker"],
-            markersize=5,
-            markevery=max(1, len(x_vals) // 8),
+            label=f"{label} ({len(runtimes)}/33)",
+            color=color,
+            linestyle=linestyle,
+            linewidth=lw,
+            marker=marker,
+            markersize=4.5,
+            markevery=max(1, len(x_vals) // 7),
         )
 
+    ax.axhline(33, color="#7f8c8d", linestyle=":", linewidth=1.2, alpha=0.8)
     ax.set_xscale("log")
-    ax.set_xlim(left=1e-3, right=timeout)
+    ax.set_xlim(left=5e-3, right=timeout)
+    ax.set_ylim(0, 34)
     ax.set_xlabel("Runtime (seconds, log scale)", fontsize=10, fontweight="bold")
-    ax.set_ylabel("Cumulative Solved Instances", fontsize=10, fontweight="bold")
-    ax.set_title("Cactus Plot: Cumulative Solved Instances vs Runtime", fontsize=11, fontweight="bold")
+    ax.set_ylabel("Cumulative Solved Instances (out of 33)", fontsize=10, fontweight="bold")
+    ax.set_title("Cactus Plot: Cumulative Solved DIMACS GEOM Instances vs. Runtime", fontsize=11, fontweight="bold")
     ax.grid(True, which="both", linestyle="--", linewidth=0.5, alpha=0.6)
-    ax.legend(loc="upper left", frameon=True, fontsize=8.5, framealpha=0.9)
+    ax.legend(loc="upper left", frameon=True, fontsize=8.0, framealpha=0.92, ncol=1)
 
     plt.tight_layout()
     cns.savefig(output_dir / "cactus_plot.png", fig=fig, dpi=300)
     cns.savefig(output_dir / "cactus_plot.pdf", fig=fig)
+    paper_fig_dir = PROJECT_ROOT / "paper" / "figures"
+    if paper_fig_dir.is_dir():
+        cns.savefig(paper_fig_dir / "cactus_plot.png", fig=fig, dpi=300)
+        cns.savefig(paper_fig_dir / "cactus_plot.pdf", fig=fig)
     plt.close(fig)
-    print("  -> Saved: cactus_plot.png and cactus_plot.pdf")
+    print("  -> Saved: cactus_plot.png and cactus_plot.pdf (plots/ and paper/figures/)")
 
 
 def plot_clause_scaling(df: pd.DataFrame, output_dir: Path):
