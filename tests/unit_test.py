@@ -16,7 +16,7 @@ from src.encodings.pop_s_b import encode_order, encode_pop_s_b
 from src.encodings.poph_s_b import encode_hybrid, encode_poph_s_b
 from src.solvers.cplex_cp_solver import HAS_DOCPLEX_CP, solve_bcp_cplex_cp
 from src.solvers.cplex_mip_solver import HAS_CPLEX_MIP, solve_bcp_cplex_mip
-from src.solvers.gurobi_mip_solver import HAS_GUROBI, solve_bcp_gurobi_mip, solve_bcp_ilp
+from src.solvers.gurobi_mip_solver import HAS_GUROBI, solve_bcp_gurobi_mip
 from src.solvers.ortools_cpsat_solver import HAS_ORTOOLS_CPSAT, solve_bcp_ortools_cpsat
 from src.solvers.sat_solver import (
     solve_bcp_hybrid_sat,
@@ -101,10 +101,8 @@ class TestBcpUnit(unittest.TestCase):
 
     def test_incremental_sat_toy(self):
         solvers = [
-            ("order_inc_assump", lambda g: solve_bcp_incremental_order_sat(g, use_assumptions=True)),
-            ("order_inc_clause", lambda g: solve_bcp_incremental_order_sat(g, use_assumptions=False)),
-            ("pairwise_inc_assump", lambda g: solve_bcp_incremental_pairwise_sat(g, use_assumptions=True)),
-            ("pairwise_inc_clause", lambda g: solve_bcp_incremental_pairwise_sat(g, use_assumptions=False)),
+            ("order_inc", solve_bcp_incremental_order_sat),
+            ("pairwise_inc", solve_bcp_incremental_pairwise_sat),
             ("hybrid_inc", solve_bcp_incremental_hybrid_sat),
         ]
 
@@ -120,8 +118,7 @@ class TestBcpUnit(unittest.TestCase):
 
     def test_incremental_sat_geom20(self):
         solvers = [
-            ("order_inc_assump", lambda g: solve_bcp_incremental_order_sat(g, use_assumptions=True, time_limit_sec=60)),
-            ("order_inc_clause", lambda g: solve_bcp_incremental_order_sat(g, use_assumptions=False, time_limit_sec=60)),
+            ("order_inc", lambda g: solve_bcp_incremental_order_sat(g, time_limit_sec=60)),
             ("pairwise_inc", lambda g: solve_bcp_incremental_pairwise_sat(g, time_limit_sec=60)),
             ("hybrid_inc", lambda g: solve_bcp_incremental_hybrid_sat(g, time_limit_sec=60)),
         ]

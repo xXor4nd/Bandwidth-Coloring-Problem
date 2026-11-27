@@ -8,7 +8,7 @@ except ImportError:
     HAS_ORTOOLS_CPSAT = False
 
 from src.solvers.sat_solver import SolverResult
-from src.utils.bounds import compute_lb, compute_simple_ub
+from src.utils.bounds import compute_lb, compute_ub
 from src.utils.graph_parser import Graph
 from src.utils.validator import compute_span, validate_coloring
 
@@ -20,18 +20,13 @@ def solve_bcp_ortools_cpsat(
     lower_bound: int | None = None,
     verbose: bool = False,
 ) -> SolverResult:
-    """
-    Giải BCP bằng Google OR-Tools CP-SAT (Boolean Reification).
-    Mỗi cạnh {u, v} dùng biến boolean b:
-      b = True  => c_u - c_v >= d
-      b = False => c_v - c_u >= d
-    """
+    """Solve BCP with Google OR-Tools CP-SAT using Boolean reification (OnlyEnforceIf)."""
     if not HAS_ORTOOLS_CPSAT:
         raise RuntimeError("ortools chưa được cài đặt trong môi trường này.")
 
     n = graph.num_vertices
     lb = compute_lb(graph) if lower_bound is None else lower_bound
-    H = compute_simple_ub(graph) if upper_bound is None else upper_bound
+    H = compute_ub(graph) if upper_bound is None else upper_bound
 
     start_time = time.perf_counter()
     model = cp_model.CpModel()

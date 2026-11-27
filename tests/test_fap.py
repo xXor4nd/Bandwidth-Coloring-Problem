@@ -45,6 +45,17 @@ class TestFrequencyAssignment(unittest.TestCase):
         valid, msg = validate_coloring(graph, res.channel_assignment)
         self.assertTrue(valid, f"Nghiệm FAP c55 vi phạm can nhiễu: {msg}")
 
+    def test_solve_c25_tight_greedy_instance(self):
+        file_path = ROOT_DIR / "data" / "c25_1_d3.col"
+        if not file_path.is_file():
+            self.skipTest("File c25_1_d3.col không tồn tại.")
+
+        name, graph = load_fap_network(file_path)
+        res = solve_fap(graph, network_name=name, solver="pop_s_b")
+        self.assertTrue(res.is_optimal)
+        self.assertTrue(res.is_interference_free)
+        self.assertEqual(res.spectrum_span, 8)
+
 
 if __name__ == "__main__":
     unittest.main()

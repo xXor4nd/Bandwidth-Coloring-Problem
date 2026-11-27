@@ -11,7 +11,7 @@ from src.encodings.ass_s_b import (
 )
 from src.encodings.pop_s_b import decode_pop_s_b_model, encode_pop_s_b
 from src.encodings.poph_s_b import decode_poph_s_b_model, encode_poph_s_b
-from src.utils.bounds import compute_lb, compute_simple_ub
+from src.utils.bounds import compute_lb, greedy_degree_bcp
 from src.utils.graph_parser import Graph
 from src.utils.validator import compute_span, validate_coloring
 
@@ -90,12 +90,15 @@ def solve_bcp_sat(
     start_time = time.perf_counter()
 
     lower_bound = compute_lb(graph) if lb is None else lb
-    upper_bound = compute_simple_ub(graph) if initial_ub is None else initial_ub
+    if initial_ub is None:
+        upper_bound, best_solution = greedy_degree_bcp(graph)
+    else:
+        upper_bound = initial_ub
+        best_solution = {}
 
     current_k = upper_bound - 1
-    best_solution: dict[int, int] = {}
     best_ub = upper_bound
-    is_optimal = False
+    is_optimal = upper_bound <= lower_bound
 
     init_vars = 0
     init_clauses = 0

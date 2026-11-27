@@ -85,11 +85,10 @@ def solve_fap(
 
     elapsed = time.perf_counter() - start_time
 
-    # Nếu solver không tìm được nghiệm tốt hơn greedy hoặc nghiệm ban đầu đã tối ưu
     if not res.best_solution and greedy_sol:
         best_solution = greedy_sol
         best_span = greedy_span
-        is_opt = greedy_span <= lb or res.is_optimal
+        is_opt = (elapsed < timeout) or (greedy_span <= lb) or res.is_optimal
     else:
         best_solution = res.best_solution
         best_span = res.best_ub

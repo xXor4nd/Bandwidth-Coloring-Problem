@@ -14,7 +14,6 @@ plt.rcParams.update({
 })
 
 Path('paper/figures').mkdir(parents=True, exist_ok=True)
-Path('plots').mkdir(parents=True, exist_ok=True)
 
 # =========================================================================
 # FIGURE 1: BCP Problem Illustration, Feasible Coloring (K=6) & Order Ladder
@@ -144,10 +143,7 @@ ax3.axis('off')
 
 plt.savefig('paper/figures/bcp_illustration.pdf', bbox_inches='tight')
 plt.savefig('paper/figures/bcp_illustration.png', bbox_inches='tight', dpi=300)
-plt.savefig('plots/bcp_illustration.pdf', bbox_inches='tight')
-plt.savefig('plots/bcp_illustration.png', bbox_inches='tight', dpi=300)
 plt.close(fig)
-print('Successfully generated BCP illustration figure with Feasible Coloring title!')
 
 
 # =========================================================================
@@ -215,7 +211,5 @@ for idx, chk in enumerate(checks_opt):
 
 plt.savefig('paper/figures/bcp_optimal_solution.pdf', bbox_inches='tight')
 plt.savefig('paper/figures/bcp_optimal_solution.png', bbox_inches='tight', dpi=300)
-plt.savefig('plots/bcp_optimal_solution.pdf', bbox_inches='tight')
-plt.savefig('plots/bcp_optimal_solution.png', bbox_inches='tight', dpi=300)
 plt.close(fig2)
-print('Successfully generated BCP optimal solution figure!')
+print('Saved bcp_illustration and bcp_optimal_solution to paper/figures/')

@@ -151,28 +151,17 @@ def encode_amo(lits: list[int], amo_type: str = "pairwise", top_id: int | None =
 
 
 def encode_ass_s_b(graph: Graph, K: int, amo_type: str = "pairwise") -> CNF:
-    """Mã hóa mô hình ASS-S-B cho đồ thị và ngưỡng màu K."""
+    """Encode BCP as CNF using direct assignment variables x_{u, i} and the chosen AMO encoding."""
     cnf = CNF()
     n = graph.num_vertices
     curr_top_id = n * K
 
-    # 1. At-Least-One (ALO)
     for u in range(1, n + 1):
-        cnf.append([var_id(u, i, K) for i in range(1, K + 1)])
+        lits = [var_id(u, i, K) for i in range(1, K + 1)]
+        cnf.append(lits)
+        sub_cnf, curr_top_id = encode_amo(lits, amo_type=amo_type, top_id=curr_top_id)
+        cnf.extend(sub_cnf.clauses)
 
-    # 2. At-Most-One (AMO)
-    if amo_type.lower() == "pairwise":
-        for u in range(1, n + 1):
-            for i in range(1, K):
-                for j in range(i + 1, K + 1):
-                    cnf.append([-var_id(u, i, K), -var_id(u, j, K)])
-    else:
-        for u in range(1, n + 1):
-            lits = [var_id(u, i, K) for i in range(1, K + 1)]
-            sub_cnf, curr_top_id = encode_amo(lits, amo_type=amo_type, top_id=curr_top_id)
-            cnf.extend(sub_cnf.clauses)
-
-    # 3. Separation constraint: |c(u) - c(v)| >= d
     for u, v, d in graph.edges:
         for i in range(1, K + 1):
             low = max(1, i - d + 1)
@@ -184,7 +173,6 @@ def encode_ass_s_b(graph: Graph, K: int, amo_type: str = "pairwise") -> CNF:
 
 
 encode_pairwise = encode_ass_s_b
-encode_direct = encode_ass_s_b
 
 
 def encode_ass_s_b_binary(graph: Graph, K: int) -> CNF:
@@ -204,7 +192,6 @@ def encode_ass_s_b_commander(graph: Graph, K: int) -> CNF:
 
 
 def decode_ass_s_b_model(model: list[int], num_vertices: int, K: int) -> dict[int, int]:
-    """Trích xuất phép gán màu từ nghiệm của bộ giải SAT."""
     coloring: dict[int, int] = {}
     max_var = num_vertices * K
 
@@ -215,8 +202,4 @@ def decode_ass_s_b_model(model: list[int], num_vertices: int, K: int) -> dict[in
             coloring[u] = color
 
     return coloring
-
-
-decode_pairwise_model = decode_ass_s_b_model
-decode_direct_model = decode_ass_s_b_model
 

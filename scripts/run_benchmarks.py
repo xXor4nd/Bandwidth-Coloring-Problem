@@ -84,21 +84,22 @@ def load_completed_keys(csv_path: str) -> set[tuple[str, str, str]]:
     return completed
 
 
-def run_single_sat_order(graph: Graph, ub: int, lb: int, mode: str, timeout: float) -> dict:
+def _execute_and_validate(graph: Graph, ub: int, timeout: float, fn, unavailable_msg: str | None = None) -> dict:
+    if unavailable_msg is not None:
+        return {
+            "best_ub": ub,
+            "is_optimal": False,
+            "is_valid": False,
+            "num_vars": 0,
+            "num_clauses_or_constraints": 0,
+            "runtime_sec": 0.0,
+            "error_msg": unavailable_msg,
+        }
+
     start_time = time.perf_counter()
     try:
-        if mode == "Incremental_Assump":
-            res = solve_bcp_incremental_order_sat(graph, use_assumptions=True, initial_ub=ub, lb=lb, time_limit_sec=timeout)
-        elif mode == "Incremental_Clause":
-            res = solve_bcp_incremental_order_sat(graph, use_assumptions=False, initial_ub=ub, lb=lb, time_limit_sec=timeout)
-        else:
-            res = solve_bcp_order_sat(graph, initial_ub=ub, lb=lb, time_limit_sec=timeout)
-
-        is_valid = False
-        if res.best_solution:
-            valid, _ = validate_coloring(graph, res.best_solution)
-            is_valid = valid
-
+        res = fn()
+        is_valid = bool(res.best_solution) and validate_coloring(graph, res.best_solution)[0]
         return {
             "best_ub": res.best_ub,
             "is_optimal": res.is_optimal,
@@ -121,247 +122,89 @@ def run_single_sat_order(graph: Graph, ub: int, lb: int, mode: str, timeout: flo
         }
 
 
-def run_single_sat_hybrid(graph: Graph, ub: int, lb: int, mode: str, timeout: float) -> dict:
-    start_time = time.perf_counter()
-    try:
-        if mode == "Incremental":
-            res = solve_bcp_incremental_hybrid_sat(graph, initial_ub=ub, lb=lb, time_limit_sec=timeout)
-        else:
-            res = solve_bcp_hybrid_sat(graph, initial_ub=ub, lb=lb, time_limit_sec=timeout)
+def run_single_sat_order(graph: Graph, ub: int, lb: int, incremental: bool, timeout: float) -> dict:
+    fn = (
+        (lambda: solve_bcp_incremental_order_sat(graph, initial_ub=ub, lb=lb, time_limit_sec=timeout))
+        if incremental
+        else (lambda: solve_bcp_order_sat(graph, initial_ub=ub, lb=lb, time_limit_sec=timeout))
+    )
+    return _execute_and_validate(graph, ub, timeout, fn)
 
-        is_valid = False
-        if res.best_solution:
-            valid, _ = validate_coloring(graph, res.best_solution)
-            is_valid = valid
 
-        return {
-            "best_ub": res.best_ub,
-            "is_optimal": res.is_optimal,
-            "is_valid": is_valid,
-            "num_vars": res.num_vars_init,
-            "num_clauses_or_constraints": res.num_clauses_init,
-            "runtime_sec": round(res.runtime_sec, 3),
-            "error_msg": "",
-        }
-    except Exception as e:
-        elapsed = time.perf_counter() - start_time
-        return {
-            "best_ub": ub,
-            "is_optimal": False,
-            "is_valid": False,
-            "num_vars": 0,
-            "num_clauses_or_constraints": 0,
-            "runtime_sec": round(min(elapsed, timeout), 3),
-            "error_msg": str(e),
-        }
+def run_single_sat_hybrid(graph: Graph, ub: int, lb: int, incremental: bool, timeout: float) -> dict:
+    fn = (
+        (lambda: solve_bcp_incremental_hybrid_sat(graph, initial_ub=ub, lb=lb, time_limit_sec=timeout))
+        if incremental
+        else (lambda: solve_bcp_hybrid_sat(graph, initial_ub=ub, lb=lb, time_limit_sec=timeout))
+    )
+    return _execute_and_validate(graph, ub, timeout, fn)
 
 
 def run_single_sat_direct(graph: Graph, ub: int, lb: int, amo_type: str, incremental: bool, timeout: float) -> dict:
-    start_time = time.perf_counter()
-    try:
-        if incremental:
-            res = solve_bcp_incremental_pairwise_sat(graph, initial_ub=ub, lb=lb, time_limit_sec=timeout)
-        else:
-            res = solve_bcp_pairwise_sat(graph, amo_type=amo_type, initial_ub=ub, lb=lb, time_limit_sec=timeout)
-
-        is_valid = False
-        if res.best_solution:
-            valid, _ = validate_coloring(graph, res.best_solution)
-            is_valid = valid
-
-        return {
-            "best_ub": res.best_ub,
-            "is_optimal": res.is_optimal,
-            "is_valid": is_valid,
-            "num_vars": res.num_vars_init,
-            "num_clauses_or_constraints": res.num_clauses_init,
-            "runtime_sec": round(res.runtime_sec, 3),
-            "error_msg": "",
-        }
-    except Exception as e:
-        elapsed = time.perf_counter() - start_time
-        return {
-            "best_ub": ub,
-            "is_optimal": False,
-            "is_valid": False,
-            "num_vars": 0,
-            "num_clauses_or_constraints": 0,
-            "runtime_sec": round(min(elapsed, timeout), 3),
-            "error_msg": str(e),
-        }
+    fn = (
+        (lambda: solve_bcp_incremental_pairwise_sat(graph, initial_ub=ub, lb=lb, time_limit_sec=timeout))
+        if incremental
+        else (lambda: solve_bcp_pairwise_sat(graph, amo_type=amo_type, initial_ub=ub, lb=lb, time_limit_sec=timeout))
+    )
+    return _execute_and_validate(graph, ub, timeout, fn)
 
 
 def run_single_gurobi(graph: Graph, ub: int, lb: int, model_type: str, timeout: float) -> dict:
-    if not HAS_GUROBI:
-        return {"error_msg": "gurobipy chưa được cài đặt", "runtime_sec": 0.0, "best_ub": ub, "is_optimal": False, "is_valid": False, "num_vars": 0, "num_clauses_or_constraints": 0}
-
-    start_time = time.perf_counter()
-    try:
-        res = solve_bcp_gurobi_mip(graph, model_type=model_type, upper_bound=ub, lower_bound=lb, time_limit_sec=timeout)
-        is_valid = False
-        if res.best_solution:
-            valid, _ = validate_coloring(graph, res.best_solution)
-            is_valid = valid
-
-        return {
-            "best_ub": res.best_ub,
-            "is_optimal": res.is_optimal,
-            "is_valid": is_valid,
-            "num_vars": res.num_vars_init,
-            "num_clauses_or_constraints": res.num_clauses_init,
-            "runtime_sec": round(res.runtime_sec, 3),
-            "error_msg": "",
-        }
-    except Exception as e:
-        elapsed = time.perf_counter() - start_time
-        return {
-            "best_ub": ub,
-            "is_optimal": False,
-            "is_valid": False,
-            "num_vars": 0,
-            "num_clauses_or_constraints": 0,
-            "runtime_sec": round(min(elapsed, timeout), 3),
-            "error_msg": str(e),
-        }
+    msg = None if HAS_GUROBI else "gurobipy is not installed"
+    return _execute_and_validate(
+        graph, ub, timeout,
+        lambda: solve_bcp_gurobi_mip(graph, model_type=model_type, upper_bound=ub, lower_bound=lb, time_limit_sec=timeout),
+        unavailable_msg=msg,
+    )
 
 
 def run_single_cplex_mip(graph: Graph, ub: int, lb: int, model_type: str, timeout: float) -> dict:
-    if not HAS_CPLEX_MIP:
-        return {"error_msg": "docplex.mp chưa được cài đặt", "runtime_sec": 0.0, "best_ub": ub, "is_optimal": False, "is_valid": False, "num_vars": 0, "num_clauses_or_constraints": 0}
-
-    start_time = time.perf_counter()
-    try:
-        res = solve_bcp_cplex_mip(graph, model_type=model_type, upper_bound=ub, lower_bound=lb, time_limit_sec=timeout)
-        is_valid = False
-        if res.best_solution:
-            valid, _ = validate_coloring(graph, res.best_solution)
-            is_valid = valid
-
-        return {
-            "best_ub": res.best_ub,
-            "is_optimal": res.is_optimal,
-            "is_valid": is_valid,
-            "num_vars": res.num_vars_init,
-            "num_clauses_or_constraints": res.num_clauses_init,
-            "runtime_sec": round(res.runtime_sec, 3),
-            "error_msg": "",
-        }
-    except Exception as e:
-        elapsed = time.perf_counter() - start_time
-        return {
-            "best_ub": ub,
-            "is_optimal": False,
-            "is_valid": False,
-            "num_vars": 0,
-            "num_clauses_or_constraints": 0,
-            "runtime_sec": round(min(elapsed, timeout), 3),
-            "error_msg": str(e),
-        }
+    msg = None if HAS_CPLEX_MIP else "docplex.mp is not installed"
+    return _execute_and_validate(
+        graph, ub, timeout,
+        lambda: solve_bcp_cplex_mip(graph, model_type=model_type, upper_bound=ub, lower_bound=lb, time_limit_sec=timeout),
+        unavailable_msg=msg,
+    )
 
 
 def run_single_cplex_cp(graph: Graph, ub: int, lb: int, timeout: float) -> dict:
-    if not HAS_DOCPLEX_CP:
-        return {"error_msg": "docplex.cp chưa được cài đặt", "runtime_sec": 0.0, "best_ub": ub, "is_optimal": False, "is_valid": False, "num_vars": 0, "num_clauses_or_constraints": 0}
-
-    start_time = time.perf_counter()
-    try:
-        res = solve_bcp_cplex_cp(graph, upper_bound=ub, lower_bound=lb, time_limit_sec=timeout)
-        is_valid = False
-        if res.best_solution:
-            valid, _ = validate_coloring(graph, res.best_solution)
-            is_valid = valid
-
-        return {
-            "best_ub": res.best_ub,
-            "is_optimal": res.is_optimal,
-            "is_valid": is_valid,
-            "num_vars": res.num_vars_init,
-            "num_clauses_or_constraints": res.num_clauses_init,
-            "runtime_sec": round(res.runtime_sec, 3),
-            "error_msg": "",
-        }
-    except Exception as e:
-        elapsed = time.perf_counter() - start_time
-        return {
-            "best_ub": ub,
-            "is_optimal": False,
-            "is_valid": False,
-            "num_vars": 0,
-            "num_clauses_or_constraints": 0,
-            "runtime_sec": round(min(elapsed, timeout), 3),
-            "error_msg": str(e),
-        }
+    msg = None if HAS_DOCPLEX_CP else "docplex.cp is not installed"
+    return _execute_and_validate(
+        graph, ub, timeout,
+        lambda: solve_bcp_cplex_cp(graph, upper_bound=ub, lower_bound=lb, time_limit_sec=timeout),
+        unavailable_msg=msg,
+    )
 
 
 def run_single_cpsat(graph: Graph, ub: int, lb: int, timeout: float) -> dict:
-    if not HAS_ORTOOLS_CPSAT:
-        return {"error_msg": "ortools chưa được cài đặt", "runtime_sec": 0.0, "best_ub": ub, "is_optimal": False, "is_valid": False, "num_vars": 0, "num_clauses_or_constraints": 0}
-
-    start_time = time.perf_counter()
-    try:
-        res = solve_bcp_ortools_cpsat(graph, upper_bound=ub, lower_bound=lb, time_limit_sec=timeout)
-        is_valid = False
-        if res.best_solution:
-            valid, _ = validate_coloring(graph, res.best_solution)
-            is_valid = valid
-
-        return {
-            "best_ub": res.best_ub,
-            "is_optimal": res.is_optimal,
-            "is_valid": is_valid,
-            "num_vars": res.num_vars_init,
-            "num_clauses_or_constraints": res.num_clauses_init,
-            "runtime_sec": round(res.runtime_sec, 3),
-            "error_msg": "",
-        }
-    except Exception as e:
-        elapsed = time.perf_counter() - start_time
-        return {
-            "best_ub": ub,
-            "is_optimal": False,
-            "is_valid": False,
-            "num_vars": 0,
-            "num_clauses_or_constraints": 0,
-            "runtime_sec": round(min(elapsed, timeout), 3),
-            "error_msg": str(e),
-        }
+    msg = None if HAS_ORTOOLS_CPSAT else "ortools is not installed"
+    return _execute_and_validate(
+        graph, ub, timeout,
+        lambda: solve_bcp_ortools_cpsat(graph, upper_bound=ub, lower_bound=lb, time_limit_sec=timeout),
+        unavailable_msg=msg,
+    )
 
 
 CONFIGS = {
-    # 1. SAT POP-S-B (Order Encoding)
-    "pop_s_b_inc": ("POP-S-B", "Incremental_Assump", lambda g, ub, lb, to: run_single_sat_order(g, ub, lb, "Incremental_Assump", to)),
-    "pop_s_b_clause": ("POP-S-B", "Incremental_Clause", lambda g, ub, lb, to: run_single_sat_order(g, ub, lb, "Incremental_Clause", to)),
-    "pop_s_b_noninc": ("POP-S-B", "Non_Incremental", lambda g, ub, lb, to: run_single_sat_order(g, ub, lb, "Non_Incremental", to)),
-
-    # 2. SAT POPH-S-B (Hybrid Encoding)
-    "poph_s_b_inc": ("POPH-S-B", "Incremental", lambda g, ub, lb, to: run_single_sat_hybrid(g, ub, lb, "Incremental", to)),
-    "poph_s_b_noninc": ("POPH-S-B", "Non_Incremental", lambda g, ub, lb, to: run_single_sat_hybrid(g, ub, lb, "Non_Incremental", to)),
-
-    # 3. SAT ASS-S-B (Direct / Assignment Baseline & AMO variants)
+    "pop_s_b_inc": ("POP-S-B", "Incremental_Assump", lambda g, ub, lb, to: run_single_sat_order(g, ub, lb, True, to)),
+    "pop_s_b_noninc": ("POP-S-B", "Non_Incremental", lambda g, ub, lb, to: run_single_sat_order(g, ub, lb, False, to)),
+    "poph_s_b_inc": ("POPH-S-B", "Incremental", lambda g, ub, lb, to: run_single_sat_hybrid(g, ub, lb, True, to)),
+    "poph_s_b_noninc": ("POPH-S-B", "Non_Incremental", lambda g, ub, lb, to: run_single_sat_hybrid(g, ub, lb, False, to)),
     "ass_s_b_inc": ("ASS-S-B", "Incremental_Pairwise", lambda g, ub, lb, to: run_single_sat_direct(g, ub, lb, "pairwise", True, to)),
     "ass_s_b_noninc": ("ASS-S-B", "Non_Incremental_Pairwise", lambda g, ub, lb, to: run_single_sat_direct(g, ub, lb, "pairwise", False, to)),
     "ass_s_b_binary": ("ASS-S-B", "AMO_Binary", lambda g, ub, lb, to: run_single_sat_direct(g, ub, lb, "binary", False, to)),
     "ass_s_b_seqcounter": ("ASS-S-B", "AMO_SeqCounter", lambda g, ub, lb, to: run_single_sat_direct(g, ub, lb, "seqcounter", False, to)),
     "ass_s_b_product": ("ASS-S-B", "AMO_Product", lambda g, ub, lb, to: run_single_sat_direct(g, ub, lb, "product", False, to)),
     "ass_s_b_commander": ("ASS-S-B", "AMO_Commander", lambda g, ub, lb, to: run_single_sat_direct(g, ub, lb, "commander", False, to)),
-
-    # 4. MIP Gurobi (Threads = 1)
     "pop_i_b_gurobi": ("POP-I-B", "Gurobi_MIP", lambda g, ub, lb, to: run_single_gurobi(g, ub, lb, "POP-I-B", to)),
     "ass_i_b_gurobi": ("ASS-I-B", "Gurobi_MIP", lambda g, ub, lb, to: run_single_gurobi(g, ub, lb, "ASS-I-B", to)),
-
-    # 5. MIP CPLEX (threads = 1)
     "pop_i_b_cplex": ("POP-I-B", "CPLEX_MIP", lambda g, ub, lb, to: run_single_cplex_mip(g, ub, lb, "POP-I-B", to)),
     "ass_i_b_cplex": ("ASS-I-B", "CPLEX_MIP", lambda g, ub, lb, to: run_single_cplex_mip(g, ub, lb, "ASS-I-B", to)),
-
-    # 6. CPLEX CP (threads = 1)
     "cplex_cp": ("CP-Model", "CPLEX_CP", lambda g, ub, lb, to: run_single_cplex_cp(g, ub, lb, to)),
-
-    # 7. Google OR-Tools CP-SAT (workers = 1)
     "ortools_cpsat": ("CP-SAT", "Google_ORTools", lambda g, ub, lb, to: run_single_cpsat(g, ub, lb, to)),
 }
 
 SUITES = {
-    # So sánh toàn diện giữa các trường phái (kèm baseline ASS-S-B)
     "cross": [
         "pop_s_b_inc",
         "poph_s_b_inc",
@@ -372,10 +215,8 @@ SUITES = {
         "cplex_cp",
         "ortools_cpsat",
     ],
-    # Nghiên cứu chuyên sâu mã hóa SAT (Ablation Study)
     "ablation-sat": [
         "pop_s_b_inc",
-        "pop_s_b_clause",
         "pop_s_b_noninc",
         "poph_s_b_inc",
         "poph_s_b_noninc",
@@ -386,7 +227,6 @@ SUITES = {
         "ass_s_b_product",
         "ass_s_b_commander",
     ],
-    # Chạy thử nhanh kiểm tra hệ thống
     "fast": [
         "pop_s_b_inc",
         "ortools_cpsat",

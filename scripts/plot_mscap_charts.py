@@ -145,7 +145,7 @@ def plot_channel_allocation(data_dir: Path, output_dir: Path):
 def main():
     csv_file = PROJECT_ROOT / "results" / "benchmark_mscap.csv"
     data_dir = PROJECT_ROOT / "data"
-    out_dir = PROJECT_ROOT / "plots" / "mscap"
+    out_dir = PROJECT_ROOT / "paper" / "figures"
 
     if csv_file.is_file():
         plot_spectrum_savings(csv_file, out_dir)

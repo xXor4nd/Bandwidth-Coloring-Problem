@@ -1,15 +1,12 @@
 """
-BỘ GIẢI QUY HOẠCH TUYẾN TÍNH NGUYÊN (MIP / ILP) BẰNG IBM ILOG CPLEX (docplex.mp)
-
-Hỗ trợ 2 mô hình toán học:
-1. ASS-I-B: Assignment ILP với biến nhị phân x_{v, i} in {0, 1} và biến span z >= 0.
-2. POP-I-B: Partial-Ordering ILP với hệ biến bậc thang L_{v, i} in {0, 1} (1L).
+MIP / ILP solver using IBM ILOG CPLEX (docplex.mp):
+1. ASS-I-B: Direct Assignment ILP with binary variables x_{v, i}.
+2. POP-I-B: Partial-Ordering ILP with 1G variables G_{v, i} (c(v) > i).
 """
 
 import time
 
 try:
-    import docplex.mp
     from docplex.mp.model import Model
     HAS_CPLEX_MIP = True
 except ImportError:

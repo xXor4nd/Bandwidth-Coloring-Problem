@@ -88,6 +88,3 @@ def decode_pop_s_b_model(model: list[int], num_vertices: int, K: int) -> dict[in
 
     return coloring
 
-
-decode_order_model = decode_pop_s_b_model
-

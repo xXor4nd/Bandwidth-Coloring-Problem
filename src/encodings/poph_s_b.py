@@ -117,6 +117,3 @@ def decode_poph_s_b_model(model: list[int], num_vertices: int, K: int) -> dict[i
 
     return coloring
 
-
-decode_hybrid_model = decode_poph_s_b_model
-

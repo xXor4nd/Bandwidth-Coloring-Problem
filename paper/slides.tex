@@ -1,0 +1,535 @@
+\documentclass[aspectratio=169, 10pt]{beamer}
+% Remove "aspectratio=169," above if you want a 4:3 slide ratio
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{booktabs, tabularx, multirow}
+\usepackage{graphicx}
+\usepackage{algorithmic}
+\usepackage{hyperref}
+
+% Standard academic Boadilla theme
+\usetheme{Boadilla}
+\setbeamertemplate{navigation symbols}{}
+
+% Title & author metadata
+\title[BCP: Cross-Paradigm \& SAT Ablation]{A Systematic Cross-Paradigm Benchmark and SAT Encoding Ablation for the Bandwidth Coloring Problem (BCP)}
+\subtitle{Modern Topics in Computer Science}
+\author[Group 4]{Do Van Duc \and Nguyen Trung Dung \and Phan Viet Tan}
+\institute[UET - VNU]{VNU University of Engineering and Technology, Hanoi, Vietnam}
+\date{December 2026}
+
+\begin{document}
+
+% =========================================================================
+% SLIDE 1: TITLE PAGE
+% =========================================================================
+\begin{frame}
+    \titlepage
+\end{frame}
+
+% =========================================================================
+% SLIDE 2: OUTLINE
+% =========================================================================
+\begin{frame}{Outline}
+    \tableofcontents
+\end{frame}
+
+% =========================================================================
+\section{Introduction \& Problem Definition}
+% =========================================================================
+
+% SLIDE 3: MOTIVATION: FROM GCP TO BCP
+\begin{frame}{Motivation: From Graph Coloring (GCP) to Bandwidth Coloring (BCP)}
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{\centering Classical GCP}
+                \centering
+                $c(u) \neq c(v)$
+            \end{block}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{alertblock}{\centering Bandwidth Coloring (BCP)}
+                \centering
+                $\vert{}c(u) - c(v)\vert{} \ge d(u, v), \quad K^* = \min \max_{v} c(v)$
+            \end{alertblock}
+        \end{column}
+    \end{columns}
+
+    \vspace{0.5em}
+    \begin{center}
+        \includegraphics[width=0.72\linewidth, height=0.54\textheight, keepaspectratio]{figures/bts_towers.jpg}\\[0.25em]
+        {\tiny\textcolor{gray}{Image source: \url{https://seacom.net.vn/kham-pha-tram-bts-cau-tao-va-vai-tro-cua-no-trong-doi-song/}}}
+    \end{center}
+\end{frame}
+
+% SLIDE 4: INTRODUCTION & RESEARCH QUESTIONS
+\begin{frame}{Introduction \& Research Motivation}
+    \begin{block}{Bandwidth Coloring Problem (BCP)}
+        An NP-hard extension of classical Graph Coloring (GCP) that comes from \textbf{radio frequency assignment (FAP)} in mobile networks, where nearby base stations need enough channel gap to avoid signal interference.
+    \end{block}
+
+    \vspace{0.3em}
+    \textbf{Four Key Research Questions:}
+    \begin{enumerate}
+        \item \textbf{Cross-Paradigm Comparison:} How does CDCL SAT perform compared to CP-SAT (OR-Tools), CP (CPLEX), and ILP (Gurobi, CPLEX) under the same single-threaded limit?
+        \item \textbf{Impact of AMO Encodings:} How do five At-Most-One encodings (Pairwise, Binary, SeqCounter, Product, Commander) affect CNF size and solving time?
+        \item \textbf{Incremental SAT Solving:} How much speedup do we gain by reusing learned CDCL clauses across search steps?
+        \item \textbf{Real-World Application (MS-CAP):} How much radio spectrum can an exact SAT solver save in real time?
+    \end{enumerate}
+\end{frame}
+
+% SLIDE 5: FORMAL DEFINITION & ILLUSTRATION (2-PANEL)
+\begin{frame}{Problem Definition \& Visual Example}
+    Given an undirected graph $G = (V, E)$ with edge weights $d(u, v) \in \mathbb{N}^+$, find a color assignment $c: V \to \{1, \dots, K\}$ that minimizes the span $K^* = \min \max_{v \in V} c(v)$ such that:
+    \[\vert{}c(u) - c(v)\vert{} \ge d(u, v), \quad \forall \{u, v\} \in E.\]
+    \vspace{-0.6em}
+    \begin{center}
+        \includegraphics[trim=0pt 0pt 300pt 0pt, clip, width=0.90\linewidth, height=0.54\textheight, keepaspectratio]{figures/bcp_illustration.pdf}\\[0.2em]
+        {\tiny\textcolor{gray}{Adapted from: \textit{SAT Encodings for Bandwidth Coloring: A Systematic Design Study} -- Nguyen, Duc Trung Kim; Kieu, Tuyen Van \& To, Khanh Van (2026).}}
+    \end{center}
+\end{frame}
+
+% SLIDE 6: LOWER BOUND & GREEDY LDF ALGORITHM
+\begin{frame}{Lower Bound ($LB$) \& Greedy Upper Bound Algorithm ($H$)}
+    \begin{itemize}
+        \item \textbf{Basic Lower Bound:} $LB = \max_{\{u, v\} \in E} d(u, v) + 1$ (for our example graph: $LB = 3 + 1 = 4$).
+    \end{itemize}
+    \vspace{-0.2em}
+    \begin{block}{Algorithm 1: Greedy Largest-Degree-First (LDF) Upper Bound $H$}
+        \footnotesize
+        \begin{algorithmic}[1]
+            \REQUIRE Graph $G = (V, E)$, edge distance weights $d(u, v)$
+            \ENSURE Upper bound $H$ and initial valid coloring $c$
+            \STATE Compute degree $deg(u) = \vert{}N(u)\vert{}$ and weighted degree $wdeg(u) = \sum_{v \in N(u)} d(u, v), \; \forall u \in V$
+            \STATE Sort vertices $V$ in descending order of $(deg(u), wdeg(u))$ into sequence $\pi = (u_1, \dots, u_n)$
+            \STATE Initialize $c(u) \leftarrow \text{unassigned}, \; \forall u \in V$; \quad $H \leftarrow 0$
+            \FOR{each vertex $u \in \pi$}
+                \STATE $c \leftarrow 1$
+                \WHILE{$\exists v \in N(u)$ already colored such that $\vert{}c - c(v)\vert{} < d(u, v)$}
+                    \STATE $c \leftarrow c + 1$
+                \ENDWHILE
+                \STATE Set $c(u) \leftarrow c$; \quad $H \leftarrow \max(H, c)$
+            \ENDFOR
+            \RETURN $H$
+        \end{algorithmic}
+    \end{block}
+    {\tiny\textcolor{gray}{Adapted from: \textit{SAT Encoding of Partial Ordering Models for Graph Coloring Problems} -- Faber, Daniel; Jabrayilov, Adalat \& Mutzel, Petra (SAT 2024).}}
+\end{frame}
+
+% SLIDE 7: GREEDY VS OPTIMAL EXAMPLE
+\begin{frame}{Example: Greedy Upper Bound ($H = 5$) vs. Optimal Solution ($K^* = 4$)}
+    \begin{center}
+        \includegraphics[width=0.96\linewidth, height=0.76\textheight, keepaspectratio]{figures/bcp_optimal_solution.pdf}
+    \end{center}
+\end{frame}
+
+% =========================================================================
+\section{Mathematical Models (SAT, ILP \& CP)}
+% =========================================================================
+
+% SLIDE 8: DIRECT SAT ENCODING (ASS-S-B)
+\begin{frame}{Direct SAT Encoding (\texttt{ASS-S-B} -- Direct / Pairwise Encoding)}
+    For a candidate span $K$, define Boolean variables $x_{u, i} \in \{0, 1\} \iff c(u) = i$ ($\forall u \in V, \; i \in \{1, \dots, K\}$):
+    \begin{enumerate}
+        \item \textbf{At-Least-One (ALO):} Each vertex gets at least one color:
+        \[\bigvee_{i=1}^{K} x_{u, i}, \qquad \forall u \in V\]
+        \item \textbf{At-Most-One (AMO -- Pairwise):} No vertex gets two colors ($\sum_{i=1}^K x_{u, i} = 1$):
+        \[\neg x_{u, i} \lor \neg x_{u, j}, \qquad \forall u \in V, \; 1 \le i < j \le K\]
+        \item \textbf{Separation Constraint:} Forbid color pairs with $\vert{}i - j\vert{} < d(u, v)$:
+        \[\neg x_{u, i} \lor \neg x_{v, j}, \qquad \forall \{u, v\} \in E, \; \forall i, j \in \{1, \dots, K\} \text{ s.t. } \vert{}i - j\vert{} < d(u, v)\]
+    \end{enumerate}
+    \begin{alertblock}{Size Drawback}
+        Requires $\vert{}V\vert{}\binom{K}{2} = O(\vert{}V\vert{}K^2)$ AMO clauses and $O(K \cdot \vert{}E\vert{} \cdot \bar{d})$ separation clauses.
+    \end{alertblock}
+    {\tiny\textcolor{gray}{Adapted from: \textit{SAT Encoding of Partial Ordering Models for Graph Coloring Problems} -- Faber, Daniel; Jabrayilov, Adalat \& Mutzel, Petra (SAT 2024); \textit{From Cliques to Colorings and Back Again} -- Heule, Marijn J.H.; Karahalios, Anthony \& van Hoeve, Willem-Jan (CP 2022).}}
+\end{frame}
+
+% SLIDE 9: ORDER SAT ENCODING (POP-S-B) - PART 1
+\begin{frame}{Order SAT Encoding (\texttt{POP-S-B}, \texttt{1L}) -- Ladder Variables \& Axioms}
+    \begin{columns}[T]
+        \begin{column}{0.53\textwidth}
+            \begin{block}{1. Order / Ladder Variables}
+                \small
+                For each $u \in V$ and $i \in \{0, 1, \dots, K\}$:
+                \vspace{-0.4em}
+                \[L_{u, i} = 1 \iff c(u) \le i\]
+                \vspace{-0.6em}
+                Color decoding (the single $0 \to 1$ step):
+                \vspace{-0.4em}
+                \[c(u) = i \iff L_{u, i} \land \neg L_{u, i-1}\]
+                \vspace{-0.8em}
+            \end{block}
+            \vspace{0.1em}
+            \begin{itemize}
+                \small
+                \item \textbf{2. Monotonicity} ($\forall u \in V, \; i \in \{1, \dots, K-1\}$):
+                \vspace{-0.4em}
+                \[L_{u, i} \Rightarrow L_{u, i+1} \;\equiv\; (\neg L_{u, i} \lor L_{u, i+1})\]
+                \vspace{-0.9em}
+                \item \textbf{3. Boundaries} ($\forall u \in V$):
+                \vspace{-0.4em}
+                \[L_{u, 0} = 0 \;(\text{False}), \qquad L_{u, K} = 1 \;(\text{True})\]
+            \end{itemize}
+        \end{column}
+        \begin{column}{0.45\textwidth}
+            \centering
+            \includegraphics[trim=570pt 0pt 0pt 0pt, clip, width=0.95\linewidth, height=0.46\textheight, keepaspectratio]{figures/bcp_illustration.pdf}
+            \vspace{0.2em}
+            \begin{exampleblock}{Built-in ALO \& AMO Property}
+                \footnotesize
+                A monotonic bit string clamped at both ends has \textbf{exactly one $0 \to 1$ switch}, so ALO \& AMO hold automatically without $O(K^2)$ Pairwise clauses.
+            \end{exampleblock}
+        \end{column}
+    \end{columns}
+    \vspace{0.35em}
+    {\tiny\textcolor{gray}{Adapted from: \textit{Compiling Finite Linear CSP into SAT} -- Tamura, Naoyuki et al. (Constraints, 2009); \textit{SAT Encodings for Bandwidth Coloring: A Systematic Design Study} -- Nguyen, Duc Trung Kim; Kieu, Tuyen Van \& To, Khanh Van (2026).}}
+\end{frame}
+
+% SLIDE 10: ORDER SAT ENCODING (POP-S-B) - PART 2
+\begin{frame}{Order SAT Encoding (\texttt{POP-S-B}) -- CNF Conversion \& Boundary Pruning}
+    For an edge $\{u, v\} \in E$ with weight $d = d(u, v)$, when $c(u) = i$, vertex $v$ must take one of two sides:
+    \begin{itemize}
+        \item \textbf{Left side:} $c(v) \le i - d \iff L_{v, i-d} = 1$.
+        \item \textbf{Right side:} $c(v) \ge i + d \iff \neg(c(v) \le i + d - 1) \iff \neg L_{v, i+d-1} = 1$.
+    \end{itemize}
+    \begin{block}{De Morgan Conversion to 4-CNF (only 1 clause per edge per color $\Rightarrow O(K \cdot \vert{}E\vert{})$)}
+        \vspace{-0.7em}
+        \begin{align*}
+            [c(u) = i] &\Rightarrow [c(v) \le i - d \;\lor\; c(v) \ge i + d] \\
+            [L_{u, i} \land \neg L_{u, i-1}] &\Rightarrow [L_{v, i-d} \lor \neg L_{v, i+d-1}] \\
+            &\equiv (\neg L_{u, i} \lor L_{u, i-1} \lor L_{v, i-d} \lor \neg L_{v, i+d-1}), \quad \forall \{u,v\} \in E, \; i \in \{1, \dots, K\}
+        \end{align*}
+        \vspace{-0.9em}
+    \end{block}
+    \vspace{-0.2em}
+    \begin{alertblock}{Boundary Pruning for Out-of-Range Indices}
+        \footnotesize
+        \begin{itemize}
+            \item $i - d \le 0$ ($L_{v, i-d} = \text{False}$) $\Rightarrow$ simplifies to 3-CNF: $(\neg L_{u, i} \lor L_{u, i-1} \lor \neg L_{v, i+d-1})$.
+            \item $i + d - 1 \ge K$ ($\neg L_{v, i+d-1} = \text{False}$) $\Rightarrow$ simplifies to 3-CNF: $(\neg L_{u, i} \lor L_{u, i-1} \lor L_{v, i-d})$.
+            \item Both out of bounds $\Rightarrow$ directly forbids color $i$ with 2-CNF: $(\neg L_{u, i} \lor L_{u, i-1})$.
+        \end{itemize}
+    \end{alertblock}
+    \vspace{0.1em}
+    {\tiny\textcolor{gray}{Adapted from: \textit{SAT Encoding of Partial Ordering Models for Graph Coloring Problems} -- Faber, Daniel; Jabrayilov, Adalat \& Mutzel, Petra (SAT 2024); \textit{SAT Encodings for Bandwidth Coloring: A Systematic Design Study} -- Nguyen, Duc Trung Kim; Kieu, Tuyen Van \& To, Khanh Van (2026).}}
+\end{frame}
+
+% SLIDE 11: HYBRID SAT ENCODING (POPH-S-B)
+\begin{frame}{Hybrid SAT Encoding (\texttt{POPH-S-B} -- Hybrid Order Encoding)}
+    Adds explicit color variables $x_{u, i} \iff c(u) = i$ alongside order variables $L_{u, i} \iff c(u) \le i$:
+    \begin{block}{1. Channeling Clauses: $x_{u, i} \leftrightarrow (L_{u, i} \land \neg L_{u, i-1})$}
+        Converting to CNF gives exactly 3 clauses for every $u \in V, \; i \in \{1, \dots, K\}$:
+        \[(\neg x_{u, i} \lor L_{u, i}), \qquad (\neg x_{u, i} \lor \neg L_{u, i-1}), \qquad (x_{u, i} \lor \neg L_{u, i} \lor L_{u, i-1})\]
+    \end{block}
+
+    \begin{block}{2. Shorter Separation Clauses (4-CNF $\to$ 3-CNF)}
+        Replacing $(\neg L_{u, i} \lor L_{u, i-1})$ with $\neg x_{u, i}$ gives:
+        \[(\neg x_{u, i} \lor L_{v, i - d(u,v)} \lor \neg L_{v, i + d(u,v) - 1}), \qquad \forall \{u, v\} \in E, \; i \in \{1, \dots, K\}\]
+    \end{block}
+
+    \begin{itemize}
+        \item \textbf{Trade-off:} Doubles the variable count ($\vert{}V\vert{}K \to 2\vert{}V\vert{}K$), but shortens each separation clause to 3 literals for fast unit propagation while keeping $O(K \cdot \vert{}E\vert{})$ size.
+    \end{itemize}
+    {\tiny\textcolor{gray}{Adapted from: \textit{SAT Encoding of Partial Ordering Models for Graph Coloring Problems} -- Faber, Daniel; Jabrayilov, Adalat \& Mutzel, Petra (SAT 2024); \textit{SAT Encodings for Bandwidth Coloring: A Systematic Design Study} -- Nguyen, Duc Trung Kim; Kieu, Tuyen Van \& To, Khanh Van (2026).}}
+\end{frame}
+
+% SLIDE 12: ASSIGNMENT ILP (ASS-I-B)
+\begin{frame}{ILP Formulation: Direct Assignment (\texttt{ASS-I-B})}
+    Binary variables $x_{v, i} \in \{0, 1\}$ ($x_{v, i} = 1 \iff c(v) = i$, for $i \in \{1, \dots, H\}$) and integer span $z_{\max}$:
+    \begin{align}
+        \min \quad & z_{\max} \\
+        \text{s.t.} \quad & \sum_{i=1}^{H} x_{v, i} = 1, && \forall v \in V \\
+        & x_{u, i} + x_{v, j} \le 1, && \forall \{u, v\} \in E, \; \vert{}i - j\vert{} < d(u, v) \\
+        & z_{\max} \ge i \cdot x_{v, i}, && \forall v \in V, \; \forall i \in \{1, \dots, H\} \\
+        & x_{v, i} \in \{0, 1\}, \; z_{\max} \ge 0. &&
+    \end{align}
+    \begin{alertblock}{Size Limitation}
+        The number of distance constraints is $\vert{}E\vert{}H(2\bar{d} - 1) - \sum_{e \in E} (d(e)^2 - d(e)) = O(H \cdot \vert{}E\vert{} \cdot \bar{d})$, which grows very fast when the average edge weight $\bar{d}$ is large.
+    \end{alertblock}
+    {\tiny\textcolor{gray}{Adapted from: \textit{Integer and Constraint Programming Approaches for Providing Optimality to the Bandwidth Multicoloring Problem} -- Dias, Bruno; de Freitas, Rosiane; Maculan, Nelson \& Michelon, Philippe (2021); \textit{SAT Encoding of Partial Ordering Models for Graph Coloring Problems} -- Faber, Daniel; Jabrayilov, Adalat \& Mutzel, Petra (SAT 2024).}}
+\end{frame}
+
+% SLIDE 13: PARTIAL-ORDERING ILP (POP-I-B, 1G)
+\begin{frame}{ILP Formulation: Partial-Ordering (\texttt{POP-I-B}, \texttt{1G} Convention)}
+    Order variables $G_{v, i} \in \{0, 1\} \iff c(v) > i$ ($\forall v \in V \cup \{q\}, \; i \in \{1, \dots, H-1\}$), dummy vertex $q$ with $c(q) = \max_v c(v)$, boundaries $G_{v,k} = 1$ ($k < 1$) and $G_{v,k} = 0$ ($k \ge H$):
+    \begin{align}
+        \min \quad & 1 + \sum_{i=1}^{H-1} G_{q, i} \\
+        \text{s.t.} \quad & G_{v, i-1} - G_{v, i} \ge 0, && \forall v \in V \cup \{q\}, \; i \in \{2, \dots, H-1\} \\
+        & G_{q, i} - G_{v, i} \ge 0, && \forall v \in V, \; i \in \{1, \dots, H-1\} \\
+        & (G_{u, i-1} - G_{u, i}) + (G_{v, i - d(u,v)} - G_{v, i + d(u,v) - 1}) \le 1, && \forall \{u, v\} \in E, \; i \in \{1, \dots, H\}
+    \end{align}
+    \begin{block}{Key Idea \& Complexity}
+        $(G_{u,i-1} - G_{u,i}) = 1 \iff c(u) = i$ and $(G_{v,i-d} - G_{v,i+d-1}) = 1 \iff c(v) \in [i-d+1, i+d-1]$. Only \textbf{1 constraint per edge per color} $\Rightarrow O(H \cdot \vert{}E\vert{})$, independent of $\bar{d}$.
+    \end{block}
+    {\tiny\textcolor{gray}{Adapted from: \textit{New Integer Linear Programming Models for the Vertex Coloring Problem} -- Jabrayilov, Adalat \& Mutzel, Petra (LATIN 2018); \textit{SAT Encoding of Partial Ordering Models for Graph Coloring Problems} -- Faber, Daniel; Jabrayilov, Adalat \& Mutzel, Petra (SAT 2024).}}
+\end{frame}
+
+% SLIDE 14: PURE CP (IBM CPLEX CP OPTIMIZER)
+\begin{frame}{Constraint Programming Formulation (\texttt{CP} -- IBM CPLEX CP)}
+    Uses finite-domain integer variables $C_v \in \{1, \dots, H\}$ directly for each vertex $v \in V$:
+    \begin{align}
+        \min \quad & z_{\max} \\
+        \text{s.t.} \quad & \vert{}C_u - C_v\vert{} \ge d(u, v), && \forall \{u, v\} \in E \\
+        & z_{\max} \ge C_v, && \forall v \in V \\
+        & C_v \in \{1, \dots, H\}, && \forall v \in V.
+    \end{align}
+    \begin{block}{Model Properties}
+        \begin{itemize}
+            \item Very compact: only $\vert{}V\vert{}$ integer variables and $\vert{}E\vert{}$ distance constraints $\Rightarrow O(\vert{}E\vert{})$.
+            \item Direct domain filtering: once $C_v$ is fixed, the solver immediately removes the entire forbidden interval $[C_v - d + 1, C_v + d - 1]$ from the domain of $C_u$.
+        \end{itemize}
+    \end{block}
+    {\tiny\textcolor{gray}{Adapted from: \textit{Integer and Constraint Programming Approaches for Providing Optimality to the Bandwidth Multicoloring Problem} -- Dias, Bruno; de Freitas, Rosiane; Maculan, Nelson \& Michelon, Philippe (RAIRO-OR, 2021).}}
+\end{frame}
+
+% SLIDE 15: HYBRID CP-SAT (GOOGLE OR-TOOLS)
+\begin{frame}{Hybrid \texttt{CP-SAT} Formulation (Google OR-Tools -- Lazy Clause Generation)}
+    Replaces the absolute value using integer variables $C_v \in \{1, \dots, H\}$ and Boolean direction literals $b_{u, v} \in \{0, 1\}$ (\textit{Boolean Reification} -- \texttt{OnlyEnforceIf}):
+    \begin{align}
+        \min \quad & z_{\max} \\
+        \text{s.t.} \quad & C_u - C_v \ge d(u, v) \;\Leftarrow\; b_{u, v} = 1, && \forall \{u, v\} \in E \\
+        & C_v - C_u \ge d(u, v) \;\Leftarrow\; b_{u, v} = 0, && \forall \{u, v\} \in E \\
+        & z_{\max} \ge C_v, && \forall v \in V \\
+        & C_v \in \{1, \dots, H\}, \; b_{u, v} \in \{0, 1\}. &&
+    \end{align}
+    \begin{block}{How Lazy Clause Generation (LCG) Works}
+        Whenever integer domain filtering hits a conflict, the solver creates a SAT conflict clause on bound literals ($[C_u \le k]$), combining CP's $O(\vert{}E\vert{})$ compactness with CDCL conflict learning.
+    \end{block}
+    {\tiny\textcolor{gray}{Adapted from CP model of \textit{Integer and Constraint Programming Approaches for Providing Optimality to the Bandwidth Multicoloring Problem} -- Dias, Bruno et al. (2021), linearized for Google OR-Tools CP-SAT.}}
+\end{frame}
+
+% SLIDE 16: COMPARISON OF ENCODING SIZES
+\begin{frame}{Comparison of Encoding Sizes Across All Formulations}
+    \begin{table}
+        \centering
+        \resizebox{0.99\linewidth}{!}{%
+        \begin{tabular}{llccc}
+            \toprule
+            \textbf{Model} & \textbf{Paradigm} & \textbf{Variables} & \textbf{Dominant Constraints / Clauses} & \textbf{Asymptotic Size} \\
+            \midrule
+            \texttt{ASS-S-B} & SAT (Assignment) & $\vert{}V\vert{}H + V_{\text{AMO}}$ & $\vert{}E\vert{}H(2\bar{d}-1) + \vert{}V\vert{}\cdot C_{\text{AMO}}(H)$ & $O(H \cdot \vert{}E\vert{} \cdot \bar{d})$ \\
+            \texttt{POP-S-B} & \textbf{SAT (Order, 1L)} & $\vert{}V\vert{}H$ & $\vert{}E\vert{}H + \vert{}V\vert{}(H-1)$ & \textbf{$O(H \cdot \vert{}E\vert{})$} \\
+            \texttt{POPH-S-B} & SAT (Hybrid, 1L) & $2\vert{}V\vert{}H$ & $\vert{}E\vert{}H + 4\vert{}V\vert{}H$ & $O(H \cdot \vert{}E\vert{})$ \\
+            \texttt{ASS-I-B} & ILP (Assignment) & $\vert{}V\vert{}H + 1$ & $\vert{}E\vert{}H(2\bar{d}-1) - \sum(d_e^2-d_e)$ & $O(H \cdot \vert{}E\vert{} \cdot \bar{d})$ \\
+            \texttt{POP-I-B} & ILP (Order, 1G) & $(\vert{}V\vert{}+1)(H-1)$ & $\vert{}E\vert{}H + 2\vert{}V\vert{}H$ & $O(H \cdot \vert{}E\vert{})$ \\
+            \texttt{CP / CP-SAT} & CP / LCG & $\vert{}V\vert{}$ int ($+\vert{}E\vert{}$ bool) & $\vert{}E\vert{}$ (CP) or $2\vert{}E\vert{}$ (CP-SAT) & $O(\vert{}E\vert{})$ \\
+            \bottomrule
+        \end{tabular}%
+        }
+    \end{table}
+    \vspace{0.3em}
+    \begin{block}{Key Takeaway}
+        \begin{itemize}
+            \item Direct assignment models (\texttt{ASS-S-B}, \texttt{ASS-I-B}) grow linearly with the average edge weight $\bar{d}$.
+            \item Order-based models (\texttt{POP-S-B}, \texttt{POPH-S-B}, \texttt{POP-I-B}) and \texttt{CP/CP-SAT} \textbf{completely remove the dependence on $\bar{d}$}, cutting formula size drastically on heavy graphs.
+        \end{itemize}
+    \end{block}
+\end{frame}
+
+% =========================================================================
+\section{SAT Ablation Study Design}
+% =========================================================================
+
+% SLIDE 17: FIVE AMO ENCODINGS
+\begin{frame}{SAT Ablation Design: Five At-Most-One (AMO) Encodings on \texttt{ASS-S-B}}
+    To enforce that each vertex gets at most one color ($\sum_{i=1}^K x_{v, i} \le 1$) in \texttt{ASS-S-B}, we compare five AMO encodings:
+    \vspace{0.2em}
+    \begin{enumerate}
+        \item \textbf{Pairwise (Baseline):} Forbids every pair of colors $(\neg x_{v, i} \lor \neg x_{v, j})$ for $1 \le i < j \le K$. Uses $0$ helper variables, but creates $\binom{K}{2} = O(K^2)$ clauses that grow quickly with $K$.
+        \item \textbf{Binary / Bitwise:} Uses $\lceil \log_2 K \rceil$ binary bit variables to encode color index $i$, forcing $x_{v, i}$ to match the bit pattern of $i$. Needs the fewest helper variables and $O(K \log K)$ clauses.
+        \item \textbf{Sequential Counter:} Builds a linear chain of $K - 1$ helper variables $s_{v, 1}, \dots, s_{v, K-1}$ that tracks whether a color has already been chosen, using $3K - 4$ clauses ($O(K)$).
+        \item \textbf{Product:} Arranges the $K$ colors into a 2D $\sqrt{K} \times \sqrt{K}$ grid and enforces AMO separately on rows and columns. Uses $2\sqrt{K}$ helper variables and $2K + 4\sqrt{K}$ clauses.
+        \item \textbf{Commander:} Recursively splits variables into small groups ($k_g = 3$), assigns one \textit{commander} variable per group, and enforces AMO among commanders. Uses $O(K/3)$ helper variables and $O(K)$ clauses, giving a strong balance of small size and fast propagation.
+    \end{enumerate}
+\end{frame}
+
+% SLIDE 18: DESCENDING LINEAR SEARCH & INCREMENTAL SAT
+\begin{frame}{SAT Ablation Design: Descending Linear Search \& Incremental SAT}
+    Since a SAT solver only answers YES/NO for a fixed span $K$, we find $K^*$ using \textbf{Descending Linear Search} from $K = H - 1$ down to $LB$. Whenever a valid coloring is found, we jump straight to $K \leftarrow K_{\text{actual}} - 1$.
+    \vspace{0.4em}
+    \begin{block}{Two Solver Interaction Modes (with CaDiCaL)}
+        \begin{itemize}
+            \item \textbf{Non-Incremental (Fresh Restart):} At each step $K$, we create a new CaDiCaL instance and rebuild the CNF $F(K)$ from scratch. Learned conflict clauses and VSIDS variable scores from earlier steps are discarded, though boundary literals at level $K$ are freshly pruned.
+            \vspace{0.3em}
+            \item \textbf{Incremental (Solver Assumptions):} We build the base formula $F(H)$ once and call \texttt{solve(assumptions=[$L_{v, K}, \dots$])} (or $[\neg x_{v, j}, \dots]$ for $j > K$ in \texttt{ASS-S-B}). All learned CDCL conflict clauses and VSIDS scores stay active across steps while keeping the base formula unchanged.
+        \end{itemize}
+    \end{block}
+\end{frame}
+
+% =========================================================================
+\section{Experimental Results \& Analysis}
+% =========================================================================
+
+% SLIDE 19: EXPERIMENTAL ENVIRONMENT & SOLVER VERSIONS
+\begin{frame}{Experimental Environment \& Solver Versions}
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{Hardware \& Test Protocol}
+                \begin{itemize}
+                    \item \textbf{OS:} Windows 11.
+                    \item \textbf{CPU:} Intel Core i5-12500H (12 physical cores, 16 threads, up to 4.5 GHz).
+                    \item \textbf{Memory:} 16 GB DDR4 RAM.
+                    \item \textbf{Fairness Rules:} Strictly single-threaded (\texttt{Threads = 1}), uniform cutoff \texttt{Timeout = 600.0s} per run.
+                    \item \textbf{Verification:} Every output coloring is checked automatically for $\vert{}c(u) - c(v)\vert{} \ge d(u, v)$ on all edges.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{block}{Solver Engines \& Versions}
+                \begin{itemize}
+                    \item \textbf{SAT Solver:} CaDiCaL \texttt{1.9.5} (via PySAT) for \texttt{POP-S-B}, \texttt{POPH-S-B}, and \texttt{ASS-S-B}.
+                    \item \textbf{CP-SAT Solver:} Google OR-Tools \texttt{v9.11} (single-threaded CP-SAT engine).
+                    \item \textbf{CP Solver:} IBM ILOG CPLEX CP Optimizer \texttt{22.1} (via \texttt{docplex}).
+                    \item \textbf{ILP Solvers:} Gurobi Optimizer \texttt{10.0.2} and IBM ILOG CPLEX \texttt{22.1}.
+                \end{itemize}
+            \end{block}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+% SLIDE 20: BENCHMARK DATASETS
+\begin{frame}{Benchmark Datasets (53 Instances in Total)}
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \begin{block}{1. DIMACS GEOM Suite (33 Graphs)}
+                \begin{itemize}
+                    \item Standard geometric random graphs for bandwidth coloring (Trick, 2002).
+                    \item \textbf{Size:} $\vert{}V\vert{} \in [20, 120]$ vertices, $\vert{}E\vert{} \in [20, 1491]$ edges.
+                    \item \textbf{Characteristics:} High vertex clustering and large edge separation weights ($d(u, v) \in [1, 10]$).
+                    \item Used for both the 8-solver cross-paradigm benchmark and the SAT ablation study.
+                \end{itemize}
+            \end{block}
+        \end{column}
+        \begin{column}{0.49\textwidth}
+            \begin{block}{2. MS-CAP Suite (20 Real-World Networks)}
+                Derived from two classic cellular frequency assignment benchmarks (Dias et al., 2021):
+                \begin{itemize}
+                    \item \textbf{Philadelphia Networks (United States):} 18 cellular topologies (21--25 base stations, 102--134 interference constraints) modeled after the Philadelphia, Pennsylvania metro area.
+                    \item \textbf{COST 259 Networks (Europe):} 2 larger topologies (55 base stations, 362 constraints) from the European COST Action 259 telecom project (German / EU urban cellular models).
+                \end{itemize}
+            \end{block}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+% SLIDE 21: CROSS-PARADIGM BENCHMARK TABLE
+\begin{frame}{Cross-Paradigm Benchmark Results on 33 DIMACS GEOM Graphs}
+    \begin{table}
+        \centering
+        \renewcommand{\arraystretch}{1.15}
+        \resizebox{0.99\linewidth}{!}{%
+        \begin{tabular}{llrrrrr}
+            \toprule
+            \textbf{Paradigm} & \textbf{Formulation / Mode} & \textbf{Solved (/33)} & \textbf{Opt. Ratio} & \textbf{Mean Time (s)} & \textbf{PAR-2 (s)} & \textbf{Peak RAM} \\
+            \midrule
+            \textbf{SAT (Order)} & \texttt{POP-S-B} (Inc. Assump) & \textbf{27} & \textbf{81.8\%} & \textbf{6.57} & \textbf{223.5} & $<$ 85 MB \\
+            \textbf{SAT (Hybrid Order)} & \texttt{POPH-S-B} (Incremental) & \textbf{27} & \textbf{81.8\%} & 8.53 & 225.1 & $<$ 110 MB \\
+            \textbf{CP-SAT} & Google OR-Tools & 26 & 78.8\% & 10.55 & 262.8 & $<$ 140 MB \\
+            \textbf{CP} & IBM CPLEX CP & 21 & 63.6\% & 24.72 & 452.1 & $<$ 210 MB \\
+            \textbf{SAT (Assignment)} & \texttt{ASS-S-B} (Inc. Pairwise) & 21 & 63.6\% & 64.52 & 477.4 & $<$ 180 MB \\
+            \textbf{ILP (Assignment)} & Gurobi \texttt{ASS-I-B} & 19 & 57.6\% & 79.19 & 554.4 & $\approx$ 1.2 GB \\
+            \textbf{ILP (Order)} & Gurobi \texttt{POP-I-B} & 12 & 36.4\% & 37.74 & 777.4 & $\approx$ 650 MB \\
+            \textbf{ILP (Order)} & CPLEX \texttt{POP-I-B} & 11 & 33.3\% & 108.49 & 836.2 & $\approx$ 720 MB \\
+            \bottomrule
+        \end{tabular}%
+        }
+    \end{table}
+    \vspace{0.2em}
+    \begin{itemize}
+        \item \texttt{POP-S-B} and \texttt{POPH-S-B} lead clearly (\textbf{27/33} solved, mean \textbf{6.57s}), finishing all graphs $\le 70$ vertices in under 10s and $\le 90$ vertices in under 70s.
+        \item \textbf{OR-Tools CP-SAT} is a close second (26/33, missing only \texttt{GEOM90b}), while ILP stops at 19, 12, and 11 graphs.
+    \end{itemize}
+\end{frame}
+
+% SLIDE 22: CACTUS PLOT (FULL SLIDE)
+\begin{frame}{Cactus Plot: Cumulative Solved DIMACS GEOM Instances vs. Runtime}
+    \begin{center}
+        \includegraphics[width=0.92\linewidth, height=0.78\textheight, keepaspectratio]{figures/cactus_plot.pdf}
+    \end{center}
+\end{frame}
+
+% SLIDE 23: ALGORITHMIC INSIGHTS
+\begin{frame}{Why Do ILP Solvers Struggle While SAT and CP-SAT Excel?}
+    \begin{columns}[T]
+        \begin{column}{0.48\textwidth}
+            \begin{alertblock}{Why ILP Fails (Gurobi \& CPLEX)}
+                \begin{itemize}
+                    \item \textbf{LP Relaxation Drops to 1:} Setting $x_{v, i} = 1/H$ satisfies every constraint for $H \ge 2$, forcing the root LP bound to $z_{\max}^{\text{LP}} = 1$.
+                    \item \textbf{Dual Gap $\approx 100\%$:} Without tight bounds, branch-and-bound explores a huge search tree.
+                    \item \textbf{High Memory Use:} Millions of LP rows require up to $\approx 1.2\text{ GB}$ of RAM.
+                \end{itemize}
+            \end{alertblock}
+        \end{column}
+        \begin{column}{0.48\textwidth}
+            \begin{exampleblock}{Why Order SAT \& CP-SAT Lead}
+                \begin{itemize}
+                    \item \textbf{Two-Watched-Literal ($O(1)$):} When $c(u) = i$ is chosen, CaDiCaL blocks the entire forbidden range $[i-d+1, i+d-1]$ in one unit-propagation step.
+                    \item \textbf{Lazy Clause Generation:} CP-SAT turns domain failures into learned CDCL clauses.
+                    \item \textbf{Low Memory:} \texttt{POP-S-B} uses $< 85\text{ MB}$ RAM and solves all graphs $\le 90$ vertices in under 70s.
+                \end{itemize}
+            \end{exampleblock}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+% SLIDE 24: SAT ABLATION STUDY RESULTS
+\begin{frame}{SAT Ablation Study Results (on 33 DIMACS GEOM Graphs)}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.94\linewidth, height=0.48\textheight, keepaspectratio]{figures/ablation_speedup_and_tradeoff.pdf}
+    \end{figure}
+    \vspace{-0.5em}
+    \begin{itemize}
+        \item \textbf{Commander AMO Wins:} Cuts AMO clauses by \textbf{48.2\%} and runs \textbf{1.94$\times$ faster} than Pairwise ($26.74\text{s}$ vs.\ $51.84\text{s}$).
+        \item \textbf{Incremental Assumptions on \texttt{POP-S-B}:} Lowers mean optimal runtime by \textbf{3.73$\times$} ($10.85\text{s}$ across 27 solved vs.\ $40.52\text{s}$ across 29 solved for restarts; $2.39\times$ geomean speedup on the 27 shared graphs). In contrast, \texttt{ASS-S-B} Pairwise gains no speedup ($0.83\times$).
+    \end{itemize}
+\end{frame}
+
+% =========================================================================
+\section{Real-World Application (MS-CAP) \& Conclusion}
+% =========================================================================
+
+% SLIDE 25: MS-CAP FREQUENCY ASSIGNMENT
+\begin{frame}{Real-World Application: Cellular Frequency Assignment (MS-CAP)}
+    \begin{itemize}
+        \item Tested on \textbf{20 real-world cellular networks} ($21 \to 55$ base stations, 102--362 interference constraints).
+        \item \texttt{POP-S-B} solves all 20 networks in \textbf{4.3 -- 18.3 ms}, saving \textbf{12.5\% -- 18.2\%} of radio spectrum over the greedy LDF heuristic on 18/20 networks (reclaiming 1--2 frequency channels).
+    \end{itemize}
+    \vspace{-0.3em}
+    \begin{columns}[c]
+        \begin{column}{0.49\textwidth}
+            \centering
+            \includegraphics[width=\linewidth, height=0.50\textheight, keepaspectratio]{figures/mscap_spectrum_saving.pdf}
+        \end{column}
+        \begin{column}{0.49\textwidth}
+            \centering
+            \includegraphics[width=\linewidth, height=0.50\textheight, keepaspectratio]{figures/mscap_channel_allocation.pdf}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+% SLIDE 26: CONCLUSION & PRACTICAL RECOMMENDATIONS FOR BCP
+\begin{frame}{Conclusion \& Practical Guidelines for Solving BCP}
+    \begin{block}{Which Method Should We Choose for the BCP?}
+        \begin{enumerate}
+            \item \textbf{Standard BCP needing fast exact solutions (medium to dense graphs):} Choose \textbf{\texttt{POP-S-B} (Order SAT 1L + Incremental Assumptions)}. It solves the most instances (27/33) in the shortest mean time (6.57s) using under 85 MB of RAM.
+            \item \textbf{BCP with extra arithmetic constraints (such as multi-coloring BMCP) or rapid modeling:} Choose \textbf{Google OR-Tools \texttt{CP-SAT}} (26/33 solved, 10.55s), which extends cleanly with integer constraints.
+            \item \textbf{When direct assignment variables (\texttt{ASS-S-B}) are required:} Replace Pairwise with \textbf{Commander AMO} ($-48.2\%$ clauses, $1.94\times$ faster); note that incremental assumptions do \textit{not} speed up Pairwise ($0.83\times$).
+            \item \textbf{When to avoid ILP (\texttt{ASS-I-B}/\texttt{POP-I-B}):} Avoid pure ILP on dense BCP graphs because the LP bound collapses to $1$ (dual gap $\approx 100\%$); consider ILP only on small/sparse graphs or linear cost objectives beyond span.
+        \end{enumerate}
+    \end{block}
+\end{frame}
+
+% SLIDE 27: THANK YOU
+\begin{frame}[plain]
+    \vfill
+    \begin{center}
+        {\Huge \textbf{Thank you!}} \\[1.2em]
+        {\large \texttt{vanducdo2705@gmail.com}}
+    \end{center}
+    \vfill
+\end{frame}
+
+\end{document}
