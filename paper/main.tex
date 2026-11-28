@@ -658,4 +658,70 @@ Pruning these boundary literals removes up to $22\%$ of literals in dense GEOM f
 \end{table}
 \FloatBarrier
 
+\section*{Declaration of External Libraries and Reference Implementations}
+The authors developed all BCP encoding builders, solver wrappers, coloring validators, benchmark runners, and plotting scripts in this repository with AI-assisted coding and editing support, without copying any external BCP solver codebase; all implementations, unit tests, and experimental logs were verified by the team. \Cref{tab:external_refs} declares all third-party libraries, optimization engines, published formulations, and benchmark datasets referenced by our modules.
+
+\nopagebreak[4]
+\par\medskip\noindent
+\begin{minipage}{\linewidth}
+\centering
+\captionof{table}{Declaration of third-party libraries, solver engines, and reference formulations used across project modules.}
+\label{tab:external_refs}
+\vspace{0.3em}
+\renewcommand{\arraystretch}{1.15}
+\footnotesize
+\begin{tabularx}{\linewidth}{p{3.4cm}p{4.3cm}X}
+\toprule
+\textbf{Project Module(s)} & \textbf{External Library / Source} & \textbf{Scope of Usage / Adaptation} \\
+\midrule
+\texttt{src/encodings/ass\_s\_b.py} & PySAT \texttt{CardEnc}; \citet{frisch2005effective, sinz2005towards, chen2010new, klieber2007efficient, faber2024sat, heule2022cliques} & Delegates Bitwise and Sequential Counter AMO clauses to \texttt{pysat.card.CardEnc}. Pairwise, Product, Commander AMO, ALO, and BCP separation clauses were implemented directly in Python. \\
+\texttt{src/encodings/pop\_s\_b.py}, \texttt{poph\_s\_b.py} & PySAT \texttt{CNF}; \citet{tamura2009compiling, faber2024sat, nguyen2026sat} & Custom Python implementations of the \texttt{1L} order encoding, hybrid channeling clauses, and boundary pruning rules. \\
+\texttt{src/solvers/sat\_solver.py}, \texttt{incremental\_sat\_solver.py} & PySAT \texttt{Solver} (CaDiCaL 1.9.5 \citep{biere2020cadical}); \citet{glorian2019incremental} & Calls CaDiCaL via PySAT for descending linear search and assumption-based incremental solving. \\
+\texttt{src/encodings/ass\_i\_b.py}, \texttt{pop\_i\_b.py} & Gurobi 10.0.2 (\texttt{gurobipy}); \citet{dias2021integer, jabrayilov2018new, faber2024sat} & Custom model builders for \texttt{ASS-I-B} and \texttt{POP-I-B} (\texttt{1G}, Eq.~(17) of \citet{faber2024sat}). \\
+\texttt{src/solvers/gurobi\_mip\_*}, \texttt{cplex\_mip\_*}, \texttt{cplex\_cp\_*}, \texttt{ortools\_cpsat\_*} & Gurobi 10.0.2, IBM CPLEX 22.1 (\texttt{docplex}), Google OR-Tools v9.11; \citet{dias2021integer} & Single-threaded solver wrappers; \texttt{ortools\_cpsat\_solver.py} linearizes the CP model of \citet{dias2021integer} via \texttt{OnlyEnforceIf}. \\
+\texttt{src/utils/bounds.py} & \citet{faber2024sat} & Implements the basic lower bound and Largest-Degree-First (LDF) greedy upper bound heuristic. \\
+\texttt{data/}, \texttt{scripts/plot\_*.py} & \citet{trick2002dimacs, dias2021integer, nguyen2026sat}; \texttt{matplotlib}, \texttt{pandas}, \texttt{cnsplots} & Public DIMACS GEOM and MS-CAP (Philadelphia, COST 259) instances; standard Python visualization libraries for figures. \\
+\bottomrule
+\end{tabularx}
+\end{minipage}
+\clearpage
+
+\section*{Author Contributions}
+\Cref{tab:author_contributions} details the task breakdown, source files owned, and contribution share of each team member.
+
+\nopagebreak[4]
+\par\medskip\noindent
+\begin{minipage}{\linewidth}
+\centering
+\captionof{table}{Detailed team task allocation and contribution breakdown across code, experiments, and manuscript.}
+\label{tab:author_contributions}
+\vspace{0.3em}
+\renewcommand{\arraystretch}{1.18}
+\footnotesize
+\begin{tabularx}{\linewidth}{p{2.3cm}p{2.7cm}Xc}
+\toprule
+\textbf{Member} & \textbf{Role \& Focus} & \textbf{Detailed Tasks \& Owned Source Files} & \textbf{Share} \\
+\midrule
+\textbf{Do Van Duc}\newline (Team Lead) & Order/Hybrid SAT, Benchmark Core, MS-CAP \& Integration &
+\textbf{Encodings \& Solver:} Designed and implemented \texttt{POP-S-B} (\texttt{src/encodings/pop\_s\_b.py}), \texttt{POPH-S-B} (\texttt{src/encodings/poph\_s\_b.py}), and assumption-based incremental SAT (\texttt{src/solvers/incremental\_sat\_solver.py}).\newline
+\textbf{Utilities \& Application:} Implemented lower/upper bounds (\texttt{src/utils/bounds.py}) and MS-CAP cellular frequency assignment (\texttt{src/applications/frequency\_assignment.py}).\newline
+\textbf{Scripts \& Tests:} Built the automated benchmark runner (\texttt{scripts/run\_benchmarks.py}), MS-CAP plotting script (\texttt{scripts/plot\_mscap\_charts.py}), and unit tests (\texttt{tests/test\_bounds.py}, \texttt{tests/test\_fap.py}).\newline
+\textbf{Manuscript:} Structured LaTeX templates (\texttt{paper/main.tex}, \texttt{paper/main\_article.tex}, \texttt{paper/references.bib}, \texttt{paper/slides.tex}, \texttt{README.md}); drafted Introduction, \texttt{POP}/\texttt{POPH} theory, MS-CAP evaluation, Conclusion, and final review. & \textbf{34\%} \\
+\midrule
+\textbf{Phan Viet Tan} & ILP, CP, CP-SAT \& Cross-Paradigm Visualization &
+\textbf{ILP Encodings:} Designed and implemented \texttt{ASS-I-B} (\texttt{src/encodings/ass\_i\_b.py}) and \texttt{POP-I-B} (\texttt{src/encodings/pop\_i\_b.py}).\newline
+\textbf{Solver Integration:} Implemented single-threaded wrappers for Gurobi (\texttt{src/solvers/gurobi\_mip\_solver.py}), CPLEX MIP (\texttt{src/solvers/cplex\_mip\_solver.py}), CPLEX CP (\texttt{src/solvers/cplex\_cp\_solver.py}), and Google OR-Tools CP-SAT (\texttt{src/solvers/ortools\_cpsat\_solver.py}).\newline
+\textbf{Data \& Tests:} Built the DIMACS parser (\texttt{src/utils/graph\_parser.py}), prepared GEOM and MS-CAP datasets (\texttt{data/}), and wrote cross-solver verification tests (\texttt{tests/unit\_test.py}).\newline
+\textbf{Experiments \& Plots:} Executed cross-paradigm benchmarks (\texttt{results/benchmark\_geom.csv}, \texttt{results/benchmark\_mscap.csv}); wrote illustration and Cactus plot scripts (\texttt{scripts/generate\_bcp\_illustration.py}, \texttt{scripts/plot\_scientific\_charts.py}).\newline
+\textbf{Manuscript:} Drafted ILP and CP formulations, experimental setup, and cross-paradigm performance analysis. & \textbf{33\%} \\
+\midrule
+\textbf{Nguyen Trung Dung} & Direct SAT (AMO), Solution Validator \& Ablation Study &
+\textbf{Encoding \& Solver:} Designed and implemented \texttt{ASS-S-B} with five AMO encodings (\texttt{src/encodings/ass\_s\_b.py}) and the non-incremental SAT baseline (\texttt{src/solvers/sat\_solver.py}).\newline
+\textbf{Validation \& Tests:} Built the independent BCP coloring validator (\texttt{src/utils/validator.py}) and AMO truth-table and solver test suite (\texttt{tests/test\_direct\_sat.py}).\newline
+\textbf{Ablation \& Plots:} Designed and executed the SAT ablation campaign (\texttt{results/benchmark\_geom\_ablation.csv}) and wrote the ablation speedup and trade-off visualization script (\texttt{scripts/plot\_ablation\_speedup\_tradeoff.py}).\newline
+\textbf{Manuscript:} Drafted direct SAT and AMO encoding theory and analyzed ablation results (clauses, helper variables, speedup, and size--time trade-offs). & \textbf{33\%} \\
+\bottomrule
+\end{tabularx}
+\end{minipage}
+
 \end{document}
