@@ -38,26 +38,32 @@ edges = [
     ('A', 'C', 'd=1'),
 ]
 
-# Draw edges
-for u, v, lbl in edges:
-    x1, y1 = pos[u]
-    x2, y2 = pos[v]
-    ax1.plot([x1, x2], [y1, y2], color='#555555', linewidth=2.2, zorder=1)
-    # Edge weight label
-    xm, ym = (x1 + x2)/2, (y1 + y2)/2
-    if (u, v) == ('A', 'C'):
-        xm += 0.08
-        ym += 0.08
-    elif (u, v) == ('A', 'B'):
-        ym += 0.08
-    elif (u, v) == ('C', 'D'):
-        ym -= 0.08
-    elif (u, v) == ('A', 'D') or (u, v) == ('D', 'A'):
-        xm -= 0.11
-    elif (u, v) == ('B', 'C'):
-        xm += 0.11
-    ax1.text(xm, ym, lbl, fontsize=10.0, fontweight='bold', color='#c0392b',
-             ha='center', va='center', bbox=dict(boxstyle='round,pad=0.2', facecolor='#fff2f2', edgecolor='#c0392b', alpha=0.9))
+
+def draw_edges_with_weights(ax, line_color='#555555', lw=2.2, ls='-'):
+    for u, v, lbl in edges:
+        x1, y1 = pos[u]
+        x2, y2 = pos[v]
+        ax.plot([x1, x2], [y1, y2], color=line_color, linewidth=lw, linestyle=ls, zorder=1)
+        xm, ym = (x1 + x2) / 2, (y1 + y2) / 2
+        if (u, v) == ('A', 'C'):
+            xm += 0.08
+            ym += 0.08
+        elif (u, v) == ('A', 'B'):
+            ym += 0.08
+        elif (u, v) == ('C', 'D'):
+            ym -= 0.08
+        elif (u, v) in (('A', 'D'), ('D', 'A')):
+            xm -= 0.11
+        elif (u, v) == ('B', 'C'):
+            xm += 0.11
+        ax.text(
+            xm, ym, lbl, fontsize=9.8, fontweight='bold', color='#c0392b',
+            ha='center', va='center', zorder=4,
+            bbox=dict(boxstyle='round,pad=0.18', facecolor='#fff2f2', edgecolor='#c0392b', alpha=0.92),
+        )
+
+
+draw_edges_with_weights(ax1, line_color='#555555', lw=2.2, ls='-')
 
 # Draw nodes
 for name, (x, y) in pos.items():
@@ -81,11 +87,7 @@ ax2.axis('off')
 colors = {'A': '#2980b9', 'B': '#27ae60', 'C': '#8e44ad', 'D': '#d35400'}
 sol = {'A': 1, 'B': 3, 'C': 6, 'D': 4}
 
-# Draw edges
-for u, v, _ in edges:
-    x1, y1 = pos[u]
-    x2, y2 = pos[v]
-    ax2.plot([x1, x2], [y1, y2], color='#888888', linewidth=1.8, linestyle='--', zorder=1)
+draw_edges_with_weights(ax2, line_color='#888888', lw=1.8, ls='--')
 
 # Draw colored nodes
 for name, (x, y) in pos.items():
@@ -162,10 +164,7 @@ ax_a.axis('off')
 greedy_colors = {'A': '#2980b9', 'B': '#e74c3c', 'C': '#27ae60', 'D': '#f39c12'}
 greedy_sol = {'A': 1, 'B': 5, 'C': 2, 'D': 3}
 
-for u, v, _ in edges:
-    x1, y1 = pos[u]
-    x2, y2 = pos[v]
-    ax_a.plot([x1, x2], [y1, y2], color='#888888', linewidth=1.8, linestyle='--', zorder=1)
+draw_edges_with_weights(ax_a, line_color='#888888', lw=1.8, ls='--')
 
 for name, (x, y) in pos.items():
     c_val = greedy_sol[name]
@@ -187,10 +186,7 @@ ax_b.axis('off')
 opt_colors = {'A': '#f39c12', 'B': '#2980b9', 'C': '#27ae60', 'D': '#2980b9'} # A: 3, B: 1, C: 4, D: 1
 opt_sol = {'A': 3, 'B': 1, 'C': 4, 'D': 1}
 
-for u, v, _ in edges:
-    x1, y1 = pos[u]
-    x2, y2 = pos[v]
-    ax_b.plot([x1, x2], [y1, y2], color='#888888', linewidth=1.8, linestyle='--', zorder=1)
+draw_edges_with_weights(ax_b, line_color='#888888', lw=1.8, ls='--')
 
 for name, (x, y) in pos.items():
     c_val = opt_sol[name]
